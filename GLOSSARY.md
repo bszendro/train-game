@@ -1,0 +1,69 @@
+# Model Train Game
+
+A top-down 2D game of a model railway: track laid out on a game map, with a train running on it.
+
+## Language
+
+### The world
+
+**GameMap**:
+The stage where everything in a game session happens: a sized area seen from above and scrolled by the player, holding a layout and the train's starting position.
+_Avoid_: Table, board, map (alone), level
+
+**Layout**:
+The track part of a GameMap: its placed pieces and the connections between their joints.
+_Avoid_: Map, track plan, Gleisplan
+
+### Track
+
+**Piece type**:
+A catalog track element with fixed geometry (joints, states and paths), inspired by real model railway catalogs (Fleischmann numbers like 6101, 6120).
+_Avoid_: Element, tile, part
+
+**Placed piece**:
+One instance of a piece type in a layout, with its own position, angle, current state and joint connections.
+_Avoid_: Segment, tile
+
+**Track piece**:
+Umbrella term for a piece type or placed piece when the distinction doesn't matter.
+
+**Straight piece** / **Curved piece**:
+The two piece kinds without switching: a piece whose single path is a line, or an arc.
+_Avoid_: "curve" for the piece
+
+**Switch**:
+A piece type with more than one state, whose paths depend on the state.
+_Avoid_: Turnout, point
+
+**Joint**:
+A point on a piece where it can connect to a joint of another piece, with a direction pointing out of the piece.
+_Avoid_: Endpoint, connector, end
+
+**Connection**:
+The mutual link between a joint of one placed piece and a joint of another.
+
+**State**:
+A setting of a piece type that decides, for each joint, which path a bogie entering there takes, or that the piece can't be entered there; plain pieces have exactly one.
+_Avoid_: Position (of a switch)
+
+**Path**:
+The line a bogie follows through a piece from an entry joint to an exit joint; either a line or an arc. Every path can also be travelled in reverse, as the path from its exit joint back to its entry joint.
+_Avoid_: Curve, route (reserved for a train's way through the whole layout)
+
+### Rolling stock
+
+**Train**:
+A locomotive together with any wagons coupled behind it.
+_Avoid_: Consist
+
+**Locomotive**:
+The powered vehicle at the head of a train.
+_Avoid_: Engine, loco
+
+**Wagon**:
+An unpowered vehicle pulled by the locomotive.
+_Avoid_: Car, carriage
+
+**Bogie**:
+A point of a vehicle that rides along paths; a vehicle has one or two.
+_Avoid_: Axle, wheel
