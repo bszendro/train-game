@@ -17,7 +17,7 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
   - The layout representation must be **switch-ready** (pieces with 3+ endpoints) even though the MVP only implements straight and curve.
   - MVP test layouts: (a) a minimal R1 oval, (b) the outer loop of `Gleisplan.jpg` without switches, as the acceptance test that the geometry closes.
   - Procedural rendering (rails as lines, sleepers as ticks, the locomotive as a box), no sprites.
-  - Train starts automatically at a fixed speed; player can only scroll (and zoom if cheap).
+  - Train starts automatically at a fixed speed; player can only scroll. No zoom in the first version (withdrawn 2026-12-14).
   - On Start, one fixed layout file is loaded. Invalid file → ImGui modal error popup the player can only close, back to the menu.
   - ~~Each vehicle is placed by two bogies~~ superseded by [Layout representation model](issues/04-layout-representation.md): MVP draws only the locomotive on one bogie; the model allows 1–2 bogies per vehicle.
 
@@ -31,14 +31,12 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
 - [Layout representation model](issues/04-layout-representation.md): hybrid — placed pieces store absolute pose **and** joint connections; no gap checks (bogies jump); arcs as centre/radius/start/sweep; y-up mm, radians CCW; GameMap size bounds the camera only. MVP scope cut to the locomotive alone on one bogie. ADR 0002.
 - [Layout file format](issues/05-layout-file-format.md): JSON with comments, mm + degrees; pieces placed by `at` or `attach` (defaults: my joint A → previous piece's first free joint), optional ids, structured `{piece, joint}` refs, `connections` to close loops, temporary `train.speed`; catalog built into code, curved pieces turn left A→B.
 - [Train movement model](issues/06-train-movement-model.md): piece type = joints + `paths` keyed (entry, exit) + per-state `route: entry → exit | null` (null = can't enter); bogie position (piece, entry, exit, s), state read only on entering; signed walk over any number of pieces, backwards direct; off track = unconnected joint or null route → revert + stop; signed speed (300 mm/s in examples); variable dt clamped 0.1 s; `double` throughout.
+- [Agent verification environment](issues/07-agent-verification-environment.md): SDL `offscreen` driver + software renderer, no X; CMake 4.5.1 / Ninja 1.13.2 in the image, SDL 3.4.22 / ImGui 1.93.1 via FetchContent; `headless` preset (`SDL_UNIX_CONSOLE_BUILD=ON`); flags `--gamemap`, `--window`, `--fixed-dt`, `--script` (wait / key / shot+dump / dump, exit 2 on bad script); append-only `testing-log/` records. Rules in `docs/agents/manual-testing.md`. No zoom in v1.
 
 ## Not yet specified
 
-- **Camera controls**: edge-pan vs. arrow keys/WASD vs. trackpad/mouse drag (host is macOS), zoom range, clamping to GameMap bounds. The camera is our own world→screen transform.
-- **Track rendering detail**: line widths, sleeper spacing, how arcs are tessellated in `ImDrawList`, what is drawn at piece joints, colours, the locomotive box's size and colour (centred on its bogie, rotated to the facing heading). Hangs on the catalog geometry and the layout representation.
 - **Screen / state flow**: menu → game → (error modal) → menu, Esc handling, Quit. Probably small; may stay an implementation detail.
-- **Project skeleton**: repo layout, exact pinned versions, how macOS/Windows builds are checked by hand. Mostly settled by the stack decision; the remainder may fold into the agent verification environment.
-- **Testing strategy**: test framework for the core library; what is unit-tested (geometry chaining, closure check, arc-length positioning) vs. checked by screenshot.
+- **Project skeleton**: repo layout and executable name, the `default` preset on macOS/Windows, how those builds are checked by hand. Versions, presets and command-line flags are settled.
 
 ## Out of scope
 

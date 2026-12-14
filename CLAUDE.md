@@ -11,3 +11,7 @@ The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Manual testing
+
+Before calling a feature done, run the app headless and check it (scripted runs, `dump`, screenshots, recording results in `testing-log/`): see `docs/agents/manual-testing.md`.
