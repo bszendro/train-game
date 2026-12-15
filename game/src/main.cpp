@@ -496,7 +496,12 @@ int main(int argc, char** argv) {
                                *state.loco, train::kBogieSpacing);
         }
         ImGui::Render();
+        // On a HiDPI display the renderer works in pixels and ImGui in points: the backend
+        // expects the app to scale (as in Dear ImGui's SDL3 renderer example). Back to 1
+        // afterwards, so screenshots and the scripted shot regions stay in pixels.
+        SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+        SDL_SetRenderScale(renderer, 1.0f, 1.0f);
 
         if (opts.scripted) {
             if (!runner.step(renderer, state)) {
