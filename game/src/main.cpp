@@ -131,33 +131,7 @@ bool writeDump(const std::string& file, const State& s) {
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
     if (s.screen == Screen::Game && s.map && s.loco) {
-        const train::Layout& layout = s.map->layout;
-        const train::Locomotive& loco = *s.loco;
-        const train::BogiePos& f = loco.front;
-        const auto& piece = layout.pieces()[f.piece];
-        train::Pose pose = train::poseAt(layout, f);
-        char b[256];
-        out << "loco_piece=" << f.piece << "\n";
-        if (!piece.id.empty()) out << "loco_piece_id=" << piece.id << "\n";
-        out << "loco_entry=" << static_cast<char>('A' + f.entry) << "\n";
-        out << "loco_exit=" << static_cast<char>('A' + f.exit) << "\n";
-        std::snprintf(b, sizeof b, "%.3f", f.s);
-        out << "loco_s=" << b << "\n";
-        std::snprintf(b, sizeof b, "%.3f", pose.pos.x);
-        out << "loco_x=" << b << "\n";
-        std::snprintf(b, sizeof b, "%.3f", pose.pos.y);
-        out << "loco_y=" << b << "\n";
-        std::snprintf(b, sizeof b, "%.3f", pose.heading * 180.0 / 3.14159265358979323846);
-        out << "loco_heading_deg=" << b << "\n";
-        std::snprintf(b, sizeof b, "%.3f", loco.speed);
-        out << "loco_speed=" << b << "\n";
-        if (auto rear = train::rearBogie(layout, f, train::kBogieSpacing)) {
-            train::Pose rp = train::poseAt(layout, *rear);
-            std::snprintf(b, sizeof b, "%.3f", rp.pos.x);
-            out << "rear_x=" << b << "\n";
-            std::snprintf(b, sizeof b, "%.3f", rp.pos.y);
-            out << "rear_y=" << b << "\n";
-        }
+        out << train::describe(s.map->layout, *s.loco, train::kBogieSpacing);
     }
     out << "frame=" << s.frame << "\n";
     char buf[64];

@@ -2,6 +2,7 @@
 // Train movement: a bogie's position on the layout, signed walking, the locomotive's two
 // bogies, and the per-frame time step. Poses are world mm and radians, all `double`.
 #include <optional>
+#include <string>
 
 #include "train/layout.hpp"
 
@@ -26,6 +27,10 @@ struct Pose {
     Vec2 pos;
     double heading;  // radians CCW, the locomotive's facing direction
 };
+
+// The exit joint taken by a bogie entering `piece` (a valid index) through `joint`, by the
+// piece's current state; kDeadEnd where it can't be entered or the joint is out of range.
+int routeOf(const Layout& layout, int piece, int joint);
 
 // Length of the bogie's path, or nullopt if the piece has no such path.
 std::optional<double> pathLength(const Layout& layout, int piece, int entry, int exit);
@@ -55,5 +60,9 @@ struct Locomotive {
 // One frame: the front bogie moves speed * min(dt, kMaxDt). If either bogie would be off the
 // track the front bogie stays where it was and the speed becomes 0.
 void step(const Layout& layout, Locomotive& loco, double dt, double spacing);
+
+// The locomotive's state dump lines (loco_* for the front bogie, rear_x/rear_y when the rear
+// bogie is on the track), each ending in '\n'; numbers have 3 decimals, heading in degrees.
+std::string describe(const Layout& layout, const Locomotive& loco, double spacing);
 
 }  // namespace train

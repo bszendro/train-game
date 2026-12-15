@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <numbers>
 
 namespace train {
@@ -15,20 +16,19 @@ const Path* findPath(const Layout& layout, int piece, int entry, int exit) {
     return it == paths.end() ? nullptr : &it->second;
 }
 
-// The exit joint taken by a bogie entering `piece` through `joint`, or kDeadEnd.
-int routeOf(const Layout& layout, int piece, int joint) {
-    const PlacedPiece& p = layout.pieces()[piece];
-    const auto& route = layout.typeOf(piece).states.at(p.state).route;
-    if (joint < 0 || joint >= static_cast<int>(route.size())) return kDeadEnd;
-    return route[joint];
-}
-
 Vec2 toWorld(const PlacedPiece& p, Vec2 v) {
     double c = std::cos(p.angle), s = std::sin(p.angle);
     return {p.pos.x + c * v.x - s * v.y, p.pos.y + s * v.x + c * v.y};
 }
 
 }  // namespace
+
+int routeOf(const Layout& layout, int piece, int joint) {
+    const PlacedPiece& p = layout.pieces()[piece];
+    const auto& route = layout.typeOf(piece).states.at(p.state).route;
+    if (joint < 0 || joint >= static_cast<int>(route.size())) return kDeadEnd;
+    return route[joint];
+}
 
 std::optional<double> pathLength(const Layout& layout, int piece, int entry, int exit) {
     const Path* p = findPath(layout, piece, entry, exit);
@@ -107,6 +107,39 @@ void step(const Layout& layout, Locomotive& loco, double dt, double spacing) {
     } else {
         loco.speed = 0;
     }
+}
+
+std::string describe(const Layout& layout, const Locomotive& loco, double spacing) {
+    const BogiePos& f = loco.front;
+    std::string out;
+    auto line = [&out](const char* key, const std::string& value) {
+        out += key;
+        out += '=';
+        out += value;
+        out += '\n';
+    };
+    auto number = [&line](const char* key, double v) {
+        char b[64];
+        std::snprintf(b, sizeof b, "%.3f", v);
+        line(key, b);
+    };
+    const PlacedPiece& piece = layout.pieces()[f.piece];
+    Pose pose = poseAt(layout, f);
+    line("loco_piece", std::to_string(f.piece));
+    if (!piece.id.empty()) line("loco_piece_id", piece.id);
+    line("loco_entry", std::string(1, static_cast<char>('A' + f.entry)));
+    line("loco_exit", std::string(1, static_cast<char>('A' + f.exit)));
+    number("loco_s", f.s);
+    number("loco_x", pose.pos.x);
+    number("loco_y", pose.pos.y);
+    number("loco_heading_deg", pose.heading * 180.0 / std::numbers::pi);
+    number("loco_speed", loco.speed);
+    if (auto rear = rearBogie(layout, f, spacing)) {
+        Pose rp = poseAt(layout, *rear);
+        number("rear_x", rp.pos.x);
+        number("rear_y", rp.pos.y);
+    }
+    return out;
 }
 
 }  // namespace train

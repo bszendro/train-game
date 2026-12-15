@@ -52,13 +52,14 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
         setup.speed = train["speed"].get<double>();
     }
     std::string where = "'" + id + "' joint '" + st["entry"].get<std::string>() + "'";
-    int exit = layout.typeOf(piece).states.at(layout.pieces()[piece].state).route.at(entry);
-    if (exit == kDeadEnd) throw LayoutError("train.start: piece " + where + " can't be entered");
-    double length = *pathLength(layout, piece, entry, exit);
-    if (distance < 0 || distance > length)
+    auto start = enterAt(layout, piece, entry, distance);
+    if (!start) {
+        int exit = routeOf(layout, piece, entry);
+        if (exit == kDeadEnd) throw LayoutError("train.start: piece " + where + " can't be entered");
         throw LayoutError("train.start distance " + std::to_string(distance) + " is outside [0, " +
-                          std::to_string(length) + "]");
-    setup.start = *enterAt(layout, piece, entry, distance);
+                          std::to_string(*pathLength(layout, piece, entry, exit)) + "]");
+    }
+    setup.start = *start;
     if (!rearBogie(layout, setup.start, bogieSpacing))
         throw LayoutError("train.start: the rear bogie would be off the track");
     return setup;

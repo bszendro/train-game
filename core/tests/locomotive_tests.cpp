@@ -294,3 +294,45 @@ TEST_CASE("rear bogie alone off the track reverts and stops when backing toward 
     requireAt(loco.front, 1, 0, 1, 5);
     REQUIRE(loco.speed == 0);
 }
+
+TEST_CASE("describe lists the front bogie and the rear bogie as dump lines") {
+    Layout l = chain();
+    Locomotive loco{*enterAt(l, 1, 0, 40), 300};
+    REQUIRE(describe(l, loco, kSpacing) ==
+            "loco_piece=1\n"
+            "loco_entry=A\n"
+            "loco_exit=B\n"
+            "loco_s=40.000\n"
+            "loco_x=140.000\n"
+            "loco_y=0.000\n"
+            "loco_heading_deg=0.000\n"
+            "loco_speed=300.000\n"
+            "rear_x=40.000\n"
+            "rear_y=0.000\n");
+}
+
+TEST_CASE("describe names the piece id when it has one and omits the rear when off the track") {
+    Layout l(testCatalog());
+    l.placeAt("S100", 0, 0, pi / 2, 0, "first");
+    Locomotive loco{*enterAt(l, 0, 0, 50), 0};
+    REQUIRE(describe(l, loco, kSpacing) ==
+            "loco_piece=0\n"
+            "loco_piece_id=first\n"
+            "loco_entry=A\n"
+            "loco_exit=B\n"
+            "loco_s=50.000\n"
+            "loco_x=0.000\n"
+            "loco_y=50.000\n"
+            "loco_heading_deg=90.000\n"
+            "loco_speed=0.000\n");
+}
+
+TEST_CASE("routeOf gives the exit joint for the piece's state, kDeadEnd where it can't be entered") {
+    Layout l(testCatalog());
+    l.placeAt("SW", 0, 0, 0, 0);
+    l.placeAt("SW", 500, 0, 0, 1);
+    REQUIRE(routeOf(l, 0, 0) == 1);
+    REQUIRE(routeOf(l, 1, 0) == 2);
+    REQUIRE(routeOf(l, 1, 1) == kDeadEnd);
+    REQUIRE(routeOf(l, 1, 7) == kDeadEnd);
+}
