@@ -1,5 +1,9 @@
 #include <SDL3/SDL.h>
 
+#include "imgui.h"
+#include "imgui_impl_sdl3.h"
+#include "imgui_impl_sdlrenderer3.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -28,7 +32,10 @@ struct Options {
 };
 
 // Everything the state dump reports. Later tickets add fields.
+enum class Screen { Menu, Game };
+
 struct State {
+    Screen screen = Screen::Menu;
     long frame = 0;
     double time = 0.0;
 };
@@ -84,6 +91,7 @@ bool writeDump(const std::string& file, const State& s) {
         std::fprintf(stderr, "error: cannot write dump '%s'\n", file.c_str());
         return false;
     }
+    out << "screen=" << (s.screen == Screen::Menu ? "menu" : "game") << "\n";
     out << "frame=" << s.frame << "\n";
     char buf[64];
     std::snprintf(buf, sizeof buf, "%.6f", s.time);
@@ -117,13 +125,49 @@ bool saveShot(SDL_Renderer* renderer, const train::Shot& shot, const State& s) {
     return ok && writeDump(withTxtExtension(shot.file), s);
 }
 
+SDL_WindowID g_windowId = 0;  // injected key events must name our window, or ImGui drops them
+
 void pushKey(SDL_Keycode key, bool down) {
     SDL_Event e{};
     e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    e.key.windowID = g_windowId;
     e.key.key = key;
     e.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
     e.key.down = down;
     SDL_PushEvent(&e);
+}
+
+constexpr float kMenuTitleSize = 44.0f;
+constexpr float kMenuButtonWidth = 220.0f;
+
+// Draws the centred menu. `focusStart` is true on the first frame after the menu opens.
+void drawMenu(State& state, bool& focusStart, bool& running) {
+    ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_AlwaysAutoResize;
+    if (focusStart) ImGui::SetNextWindowFocus();
+    if (ImGui::Begin("Menu", nullptr, flags)) {
+        ImGui::PushFont(nullptr, kMenuTitleSize);
+        const float titleW = ImGui::CalcTextSize(train::kWindowTitle).x;
+        ImGui::SetCursorPosX((ImGui::GetWindowWidth() - titleW) * 0.5f);
+        ImGui::TextUnformatted(train::kWindowTitle);
+        ImGui::PopFont();
+        ImGui::Spacing();
+        const ImVec2 size(kMenuButtonWidth, 0.0f);
+        if (focusStart) {
+            ImGui::SetKeyboardFocusHere();
+            focusStart = false;
+        }
+        const float indent = (ImGui::GetWindowWidth() - kMenuButtonWidth) * 0.5f;
+        ImGui::SetCursorPosX(indent);
+        if (ImGui::Button("Start", size)) state.screen = Screen::Game;
+        ImGui::SetCursorPosX(indent);
+        if (ImGui::Button("Quit", size)) running = false;
+    }
+    ImGui::End();
 }
 
 // Runs the parsed script one frame at a time.
@@ -215,8 +259,20 @@ int main(int argc, char** argv) {
         SDL_Quit();
         return 1;
     }
+    g_windowId = SDL_GetWindowID(window);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigNavCursorVisibleAlways = true;  // Start shows as focused from the first frame
+    io.IniFilename = nullptr;
+    ImGui::StyleColorsDark();
+    ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
+    ImGui_ImplSDLRenderer3_Init(renderer);
+
+    bool focusStart = true;
     ScriptRunner runner(std::move(commands));
     State state;
     int exitCode = 0;
@@ -225,11 +281,24 @@ int main(int argc, char** argv) {
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
+            ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT) running = false;
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
+                !event.key.repeat && state.screen == Screen::Game) {
+                state.screen = Screen::Menu;
+                focusStart = true;
+            }
         }
         SDL_SetRenderDrawColor(renderer, train::kFeltGreen.r, train::kFeltGreen.g,
                                train::kFeltGreen.b, 255);
         SDL_RenderClear(renderer);
+
+        ImGui_ImplSDLRenderer3_NewFrame();
+        ImGui_ImplSDL3_NewFrame();
+        ImGui::NewFrame();
+        if (state.screen == Screen::Menu) drawMenu(state, focusStart, running);
+        ImGui::Render();
+        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
 
         if (opts.scripted) {
             if (!runner.step(renderer, state)) {
@@ -252,6 +321,9 @@ int main(int argc, char** argv) {
         ++state.frame;
     }
 
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
