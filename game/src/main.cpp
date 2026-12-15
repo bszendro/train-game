@@ -1,16 +1,213 @@
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+#include <variant>
+#include <vector>
 
 #include "train/app.hpp"
+#include "train/script.hpp"
 
-int main() {
+namespace {
+
+constexpr double kScriptedDt = 1.0 / 60.0;  // sim seconds per frame in a scripted run
+constexpr double kMaxDt = 0.1;              // clamp for measured frame time in normal play
+constexpr int kScriptedWidth = 800;
+constexpr int kScriptedHeight = 600;
+constexpr int kExitBadUsage = 2;
+
+struct Options {
+    int width = train::kDefaultWindowWidth;
+    int height = train::kDefaultWindowHeight;
+    bool windowGiven = false;
+    bool scripted = false;
+    std::string script;
+};
+
+// Everything the state dump reports. Later tickets add fields.
+struct State {
+    long frame = 0;
+    double time = 0.0;
+};
+
+bool parseWindow(const char* text, int& w, int& h) {
+    char* end = nullptr;
+    long a = std::strtol(text, &end, 10);
+    if (end == text || (*end != 'x' && *end != 'X')) return false;
+    const char* rest = end + 1;
+    long b = std::strtol(rest, &end, 10);
+    if (end == rest || *end != '\0') return false;
+    if (a < 1 || b < 1 || a > 16384 || b > 16384) return false;
+    w = static_cast<int>(a);
+    h = static_cast<int>(b);
+    return true;
+}
+
+// Returns false (after printing why) on bad usage.
+bool parseArgs(int argc, char** argv, Options& o) {
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--window" && i + 1 < argc) {
+            if (!parseWindow(argv[++i], o.width, o.height)) {
+                std::fprintf(stderr, "error: --window expects WxH, got '%s'\n", argv[i]);
+                return false;
+            }
+            o.windowGiven = true;
+        } else if (a == "--script" && i + 1 < argc) {
+            o.script = argv[++i];
+            o.scripted = true;
+        } else {
+            std::fprintf(stderr, "error: unknown or incomplete argument '%s'\n", a.c_str());
+            return false;
+        }
+    }
+    if (o.scripted && !o.windowGiven) {
+        o.width = kScriptedWidth;
+        o.height = kScriptedHeight;
+    }
+    return true;
+}
+
+std::string withTxtExtension(const std::string& file) {
+    auto dot = file.find_last_of('.');
+    auto slash = file.find_last_of("/\\");
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return file + ".txt";
+    return file.substr(0, dot) + ".txt";
+}
+
+bool writeDump(const std::string& file, const State& s) {
+    std::ofstream out(file);
+    if (!out) {
+        std::fprintf(stderr, "error: cannot write dump '%s'\n", file.c_str());
+        return false;
+    }
+    out << "frame=" << s.frame << "\n";
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%.6f", s.time);
+    out << "time=" << buf << "\n";
+    return static_cast<bool>(out);
+}
+
+bool saveShot(SDL_Renderer* renderer, const train::Shot& shot, const State& s) {
+    SDL_Rect rect{};
+    const SDL_Rect* rectPtr = nullptr;
+    int ow = 0, oh = 0;
+    SDL_GetCurrentRenderOutputSize(renderer, &ow, &oh);
+    if (shot.region) {
+        rect = {shot.region->x, shot.region->y, shot.region->w, shot.region->h};
+        if (rect.x < 0 || rect.y < 0 || rect.w < 1 || rect.h < 1 || rect.x + rect.w > ow ||
+            rect.y + rect.h > oh) {
+            std::fprintf(stderr, "error: shot region %d %d %d %d is outside the %dx%d frame\n",
+                         rect.x, rect.y, rect.w, rect.h, ow, oh);
+            return false;
+        }
+        rectPtr = &rect;
+    }
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer, rectPtr);
+    if (!surface) {
+        std::fprintf(stderr, "error: SDL_RenderReadPixels: %s\n", SDL_GetError());
+        return false;
+    }
+    bool ok = SDL_SavePNG(surface, shot.file.c_str());
+    if (!ok) std::fprintf(stderr, "error: SDL_SavePNG '%s': %s\n", shot.file.c_str(), SDL_GetError());
+    SDL_DestroySurface(surface);
+    return ok && writeDump(withTxtExtension(shot.file), s);
+}
+
+void pushKey(SDL_Keycode key, bool down) {
+    SDL_Event e{};
+    e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    e.key.key = key;
+    e.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+    e.key.down = down;
+    SDL_PushEvent(&e);
+}
+
+// Runs the parsed script one frame at a time.
+class ScriptRunner {
+public:
+    explicit ScriptRunner(std::vector<train::Command> commands) : commands_(std::move(commands)) {}
+
+    bool finished() const { return next_ >= commands_.size() && remaining_ == 0; }
+
+    // Called once per frame after drawing, before present. Returns false on failure.
+    bool step(SDL_Renderer* renderer, const State& state) {
+        if (remaining_ > 0 && --remaining_ > 0) return true;
+        while (next_ < commands_.size()) {
+            const train::Command& c = commands_[next_++];
+            if (const auto* w = std::get_if<train::Wait>(&c)) {
+                if (w->frames > 0) {
+                    remaining_ = w->frames;
+                    return true;
+                }
+            } else if (const auto* k = std::get_if<train::Key>(&c)) {
+                pushKey(SDL_GetKeyFromName(k->name.c_str()), true);
+                pushKey(SDL_GetKeyFromName(k->name.c_str()), false);
+            } else if (const auto* kd = std::get_if<train::KeyDown>(&c)) {
+                pushKey(SDL_GetKeyFromName(kd->name.c_str()), true);
+            } else if (const auto* ku = std::get_if<train::KeyUp>(&c)) {
+                pushKey(SDL_GetKeyFromName(ku->name.c_str()), false);
+            } else if (const auto* sc = std::get_if<train::Scroll>(&c)) {
+                SDL_Event e{};
+                e.type = SDL_EVENT_MOUSE_WHEEL;
+                e.wheel.x = static_cast<float>(sc->dx);
+                e.wheel.y = static_cast<float>(sc->dy);
+                SDL_PushEvent(&e);
+            } else if (const auto* shot = std::get_if<train::Shot>(&c)) {
+                if (!saveShot(renderer, *shot, state)) return false;
+            } else if (const auto* d = std::get_if<train::Dump>(&c)) {
+                if (!writeDump(d->file, state)) return false;
+            }
+        }
+        return true;
+    }
+
+private:
+    std::vector<train::Command> commands_;
+    std::size_t next_ = 0;
+    int remaining_ = 0;
+};
+
+// Key names are the game's business, so they are checked here, before any window opens.
+bool checkKeyNames(const std::vector<train::Command>& commands) {
+    auto check = [](const std::string& name) {
+        if (SDL_GetKeyFromName(name.c_str()) != SDLK_UNKNOWN) return true;
+        std::fprintf(stderr, "error: unknown key name '%s'\n", name.c_str());
+        return false;
+    };
+    for (const auto& c : commands) {
+        if (const auto* k = std::get_if<train::Key>(&c); k && !check(k->name)) return false;
+        if (const auto* k = std::get_if<train::KeyDown>(&c); k && !check(k->name)) return false;
+        if (const auto* k = std::get_if<train::KeyUp>(&c); k && !check(k->name)) return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Options opts;
+    if (!parseArgs(argc, argv, opts)) return kExitBadUsage;
+
+    std::vector<train::Command> commands;
+    if (opts.scripted) {
+        train::ParseResult parsed = train::parseScript(opts.script);
+        if (!parsed.ok()) {
+            std::fprintf(stderr, "error: bad --script: %s\n", parsed.error.c_str());
+            return kExitBadUsage;
+        }
+        if (!checkKeyNames(parsed.commands)) return kExitBadUsage;
+        commands = std::move(parsed.commands);
+    }
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
         return 1;
     }
-    SDL_Window* window = SDL_CreateWindow(train::kWindowTitle, train::kDefaultWindowWidth,
-                                          train::kDefaultWindowHeight,
+    SDL_Window* window = SDL_CreateWindow(train::kWindowTitle, opts.width, opts.height,
                                           SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
     SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
     if (!renderer) {
@@ -20,7 +217,11 @@ int main() {
     }
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 
+    ScriptRunner runner(std::move(commands));
+    State state;
+    int exitCode = 0;
     bool running = true;
+    Uint64 last = SDL_GetTicksNS();
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -29,11 +230,30 @@ int main() {
         SDL_SetRenderDrawColor(renderer, train::kFeltGreen.r, train::kFeltGreen.g,
                                train::kFeltGreen.b, 255);
         SDL_RenderClear(renderer);
+
+        if (opts.scripted) {
+            if (!runner.step(renderer, state)) {
+                exitCode = 1;
+                running = false;
+            } else if (runner.finished()) {
+                running = false;
+            }
+        }
         SDL_RenderPresent(renderer);
+
+        // Advance sim time: fixed 1/60 s per frame when scripted, measured (clamped) otherwise.
+        double dt = kScriptedDt;
+        if (!opts.scripted) {
+            Uint64 now = SDL_GetTicksNS();
+            dt = std::min(static_cast<double>(now - last) * 1e-9, kMaxDt);
+            last = now;
+        }
+        state.time += dt;
+        ++state.frame;
     }
 
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    return 0;
+    return exitCode;
 }

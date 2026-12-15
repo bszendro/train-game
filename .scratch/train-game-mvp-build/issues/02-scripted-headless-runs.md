@@ -4,13 +4,13 @@
 
 **Blocked by:** 01 (Build and core tests)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Runs headless with SDL's `offscreen` video driver and `software` renderer; no X server needed
-- [ ] `--window WxH` sets the window size; scripted runs default to 800×600
-- [ ] `--script "<cmd>; …"` uses the core parser; `wait N`, `shot file.png [x y w h]` (PNG via `SDL_RenderReadPixels` + `SDL_SavePNG`, plus the dump to `file.txt` beside it) and `dump file.txt` work; commands are timed by frame count
-- [ ] `--fixed-dt` is not needed yet, but a scripted run already advances sim time by a fixed 1/60 s per frame
-- [ ] The game exits with code 0 after the last command; a malformed script prints an error and exits with code 2 before opening a window
-- [ ] The state dump has plain `key=value` lines with at least `frame` and `time`; later tickets add fields
-- [ ] `docs/agents/manual-testing.md` matches what was built (adjust it if a detail had to change)
-- [ ] A `testing-log/` record shows a scripted run whose screenshot was opened and is felt green, and whose dump has the expected frame count; another run shows exit code 2 for a bad script
+- [x] Runs headless with SDL's `offscreen` video driver and `software` renderer; no X server needed
+- [x] `--window WxH` sets the window size; scripted runs default to 800×600
+- [x] `--script "<cmd>; …"` uses the core parser; `wait N`, `shot file.png [x y w h]` (PNG via `SDL_RenderReadPixels` + `SDL_SavePNG`, plus the dump to `file.txt` beside it) and `dump file.txt` work; commands are timed by frame count
+- [x] `--fixed-dt` is not needed yet, but a scripted run already advances sim time by a fixed 1/60 s per frame
+- [x] The game exits with code 0 after the last command; a malformed script prints an error and exits with code 2 before opening a window
+- [x] The state dump has plain `key=value` lines with at least `frame` and `time`; later tickets add fields
+- [x] `docs/agents/manual-testing.md` matches what was built (adjust it if a detail had to change)
+- [x] A `testing-log/` record shows a scripted run whose screenshot was opened and is felt green, and whose dump has the expected frame count; another run shows exit code 2 for a bad script

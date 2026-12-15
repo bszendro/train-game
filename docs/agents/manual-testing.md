@@ -2,7 +2,7 @@
 
 How to run the game in this Linux container (no display, no GPU), check a feature in the running app, and record the check for the user to review. Unit tests on the core library come first ([unit-testing.md](unit-testing.md)). A check in the app covers what unit tests can't reach: screens, input, drawing.
 
-The flags and script commands below are part of the MVP spec ([Agent verification environment](../../.scratch/train-game-mvp/issues/07-agent-verification-environment.md)). If one doesn't exist yet, build it before relying on it.
+The flags and script commands below are part of the MVP spec ([Agent verification environment](../../.scratch/train-game-mvp/issues/07-agent-verification-environment.md)). If one is missing, build it before relying on it. `--gamemap` and `--fixed-dt` don't exist yet (a scripted run is already fixed at 1/60 s per frame).
 
 ## 1. Build headless
 
@@ -32,7 +32,9 @@ SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software \
   - `shot file.png [x y w h]`: save the frame (or a region) as PNG, plus the state dump as `file.txt` beside it.
   - `dump file.txt`: save the state dump only.
 
-The game exits with code 0 after the last command. A malformed script exits with code 2 before opening a window.
+Frame timing: commands before the first `wait` run on frame 0, and `wait N` resumes on frame N counted from the frame it ran on, so `wait 30; dump f.txt` writes `frame=30`, `time=0.500000`. A `shot` captures the frame drawn just before it. The state dump so far has `frame` and `time` (sim seconds); later tickets add fields.
+
+The game exits with code 0 after the last command. A malformed script, an unknown key name, a bad `--window` or an unknown argument prints an error and exits with code 2 before opening a window. A failed `shot`/`dump` (unwritable file, region outside the frame) exits 1.
 
 ## 3. Check: state first, pixels second
 
