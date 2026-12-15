@@ -1,6 +1,9 @@
 #include "train/script.hpp"
 
+#include <cerrno>
 #include <charconv>
+#include <cmath>
+#include <cstdlib>
 #include <sstream>
 
 namespace train {
@@ -23,11 +26,14 @@ std::optional<int> parseCount(const std::string& text) {
     return value;
 }
 
+// strtod rather than floating-point from_chars: libc++ on older AppleClang lacks the latter.
 std::optional<double> parseNumber(const std::string& text) {
-    double value = 0;
-    const char* end = text.data() + text.size();
-    auto [ptr, ec] = std::from_chars(text.data(), end, value);
-    if (ec != std::errc{} || ptr != end) return std::nullopt;
+    if (text.empty() || std::isspace(static_cast<unsigned char>(text[0]))) return std::nullopt;
+    char* end = nullptr;
+    errno = 0;
+    const double value = std::strtod(text.c_str(), &end);
+    if (end != text.c_str() + text.size() || errno == ERANGE || !std::isfinite(value))
+        return std::nullopt;
     return value;
 }
 
