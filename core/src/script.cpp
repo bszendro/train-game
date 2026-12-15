@@ -23,6 +23,14 @@ std::optional<int> parseCount(const std::string& text) {
     return value;
 }
 
+std::optional<double> parseNumber(const std::string& text) {
+    double value = 0;
+    const char* end = text.data() + text.size();
+    auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    if (ec != std::errc{} || ptr != end) return std::nullopt;
+    return value;
+}
+
 // Returns a command, or sets `error`.
 std::optional<Command> parseCommand(const std::vector<std::string>& words, std::string& error) {
     const std::string& name = words[0];
@@ -45,6 +53,40 @@ std::optional<Command> parseCommand(const std::vector<std::string>& words, std::
     if (name == "key") {
         if (!needArgs(1)) return std::nullopt;
         return Key{words[1]};
+    }
+    if (name == "keydown" || name == "keyup") {
+        if (!needArgs(1)) return std::nullopt;
+        if (name == "keydown") return KeyDown{words[1]};
+        return KeyUp{words[1]};
+    }
+    if (name == "dump") {
+        if (!needArgs(1)) return std::nullopt;
+        return Dump{words[1]};
+    }
+    if (name == "scroll") {
+        if (!needArgs(2)) return std::nullopt;
+        auto dx = parseNumber(words[1]);
+        auto dy = parseNumber(words[2]);
+        if (!dx || !dy) {
+            error = "'scroll' needs two numbers, got '" + words[1] + "' '" + words[2] + "'";
+            return std::nullopt;
+        }
+        return Scroll{*dx, *dy};
+    }
+    if (name == "shot") {
+        if (args != 1 && args != 5) {
+            error = "'shot' takes a file and optionally x y w h, got " + std::to_string(args) +
+                    " argument(s)";
+            return std::nullopt;
+        }
+        if (args == 1) return Shot{words[1], std::nullopt};
+        std::optional<int> v[4];
+        for (int i = 0; i < 4; ++i) v[i] = parseCount(words[2 + i]);
+        if (!v[0] || !v[1] || !v[2] || !v[3] || *v[2] == 0 || *v[3] == 0) {
+            error = "'shot' region needs whole numbers x y w h with w and h above 0";
+            return std::nullopt;
+        }
+        return Shot{words[1], Region{*v[0], *v[1], *v[2], *v[3]}};
     }
     error = "unknown command '" + name + "'";
     return std::nullopt;

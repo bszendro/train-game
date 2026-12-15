@@ -10,9 +10,15 @@
 namespace train {
 
 struct Wait { int frames; };
-struct Key { std::string name; };
+struct Key { std::string name; };      // press and release
+struct KeyDown { std::string name; };
+struct KeyUp { std::string name; };
+struct Scroll { double dx; double dy; };
+struct Region { int x; int y; int w; int h; };
+struct Shot { std::string file; std::optional<Region> region; };
+struct Dump { std::string file; };
 
-using Command = std::variant<Wait, Key>;
+using Command = std::variant<Wait, Key, KeyDown, KeyUp, Scroll, Shot, Dump>;
 
 struct ParseResult {
     std::vector<Command> commands;

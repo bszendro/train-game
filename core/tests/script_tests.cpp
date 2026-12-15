@@ -39,3 +39,46 @@ TEST_CASE("a bad number is an error") {
     REQUIRE_FALSE(parseScript("wait -5").ok());
     REQUIRE_FALSE(parseScript("wait 1.5").ok());
 }
+
+TEST_CASE("keydown, keyup and dump take one string argument") {
+    auto result = parseScript("keydown Right; keyup Right; dump out.txt");
+    REQUIRE(result.ok());
+    REQUIRE(result.commands.size() == 3);
+    REQUIRE(std::get<KeyDown>(result.commands[0]).name == "Right");
+    REQUIRE(std::get<KeyUp>(result.commands[1]).name == "Right");
+    REQUIRE(std::get<Dump>(result.commands[2]).file == "out.txt");
+    REQUIRE_FALSE(parseScript("dump").ok());
+    REQUIRE_FALSE(parseScript("keydown").ok());
+}
+
+TEST_CASE("scroll takes two fractional numbers") {
+    auto result = parseScript("scroll 0.5 -2");
+    REQUIRE(result.ok());
+    auto s = std::get<Scroll>(result.commands.at(0));
+    REQUIRE(s.dx == 0.5);
+    REQUIRE(s.dy == -2.0);
+    REQUIRE_FALSE(parseScript("scroll 1").ok());
+    REQUIRE_FALSE(parseScript("scroll 1 x").ok());
+}
+
+TEST_CASE("shot takes a file and an optional region") {
+    auto whole = parseScript("shot a.png");
+    REQUIRE(whole.ok());
+    auto s = std::get<Shot>(whole.commands.at(0));
+    REQUIRE(s.file == "a.png");
+    REQUIRE_FALSE(s.region.has_value());
+
+    auto part = parseScript("shot b.png 10 20 300 400");
+    REQUIRE(part.ok());
+    auto r = std::get<Shot>(part.commands.at(0)).region;
+    REQUIRE(r.has_value());
+    REQUIRE(r->x == 10);
+    REQUIRE(r->y == 20);
+    REQUIRE(r->w == 300);
+    REQUIRE(r->h == 400);
+
+    REQUIRE_FALSE(parseScript("shot").ok());
+    REQUIRE_FALSE(parseScript("shot b.png 1 2 3").ok());
+    REQUIRE_FALSE(parseScript("shot b.png 1 2 3 x").ok());
+    REQUIRE_FALSE(parseScript("shot b.png 1 2 0 4").ok());
+}
