@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Build and core tests)
 
-**Status:** done
+**Status:** ready-for-agent
 
 - [x] Runs headless with SDL's `offscreen` video driver and `software` renderer; no X server needed
 - [x] `--window WxH` sets the window size; scripted runs default to 800×600
