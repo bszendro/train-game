@@ -31,9 +31,9 @@ struct Options {
     std::string script;
 };
 
-// Everything the state dump reports. Later tickets add fields.
 enum class Screen { Menu, Game };
 
+// Everything the state dump reports. Later tickets add fields.
 struct State {
     Screen screen = Screen::Menu;
     long frame = 0;
