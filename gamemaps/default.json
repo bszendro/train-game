@@ -3,9 +3,9 @@
 // Centreline 2840 x 840 mm. Lengths in mm, angles in degrees (CCW, y up).
 {
   "format": 1,
-  "size": [2880, 950],
+  "size": [2950, 950],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [440, 55, 0]},
+    {"id": "start", "type": "6101", "at": [475, 55, 0]},
     {"type": "6101"},
     {"type": "6101"},
     {"type": "6101"},
