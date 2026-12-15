@@ -1,5 +1,6 @@
 #include "train/script.hpp"
 
+#include <cctype>
 #include <cerrno>
 #include <charconv>
 #include <cmath>

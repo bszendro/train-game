@@ -214,6 +214,8 @@ bool loadMap(const std::string& file, State& state) {
     if (!r.ok()) {
         std::fprintf(stderr, "error: GameMap '%s': %s\n", file.c_str(), r.error.c_str());
         state.mapFile = file;
+        state.map.reset();
+        state.loco.reset();
         state.error = r.error;
         state.screen = Screen::Error;
         return false;
@@ -435,8 +437,10 @@ int main(int argc, char** argv) {
                 trackKey(input, event.key.key, event.key.down);
             if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) input = Input{};
             if (state.screen == Screen::Game && state.map) {
-                const ImVec2 d = io.DisplaySize;
-                const train::Vec2 view{d.x, d.y};
+                // The window size, as io.DisplaySize is only refreshed by NewFrame below.
+                int ww = 0, wh = 0;
+                SDL_GetWindowSize(window, &ww, &wh);
+                const train::Vec2 view{double(ww), double(wh)};
                 if (event.type == SDL_EVENT_MOUSE_WHEEL) {
                     // Shift from key events (scripted keydown LShift) or the live modifier state
                     // (right whatever the event order, or a Shift key-up lost with the focus).
@@ -454,10 +458,11 @@ int main(int argc, char** argv) {
         }
         if (state.screen == Screen::Game && state.map) {
             // On resize the same world point stays at the centre, then clamps again.
-            const ImVec2 d = io.DisplaySize;
-            train::resizeView(state.camera, state.map->size, {d.x, d.y});
-            train::panByKeys(state.camera, input.pan, dt, cameraSettings, state.map->size,
-                             {d.x, d.y});
+            int ww = 0, wh = 0;
+            SDL_GetWindowSize(window, &ww, &wh);
+            const train::Vec2 view{double(ww), double(wh)};
+            train::resizeView(state.camera, state.map->size, view);
+            train::panByKeys(state.camera, input.pan, dt, cameraSettings, state.map->size, view);
         }
         SDL_SetRenderDrawColor(renderer, train::kFeltGreen.r, train::kFeltGreen.g,
                                train::kFeltGreen.b, 255);

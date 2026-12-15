@@ -56,8 +56,10 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
     if (!start) {
         int exit = routeOf(layout, piece, entry);
         if (exit == kDeadEnd) throw LayoutError("train.start: piece " + where + " can't be entered");
+        auto length = pathLength(layout, piece, entry, exit);
+        if (!length) throw LayoutError("train.start: piece " + where + " has no usable route");
         throw LayoutError("train.start distance " + std::to_string(distance) + " is outside [0, " +
-                          std::to_string(*pathLength(layout, piece, entry, exit)) + "]");
+                          std::to_string(*length) + "]");
     }
     setup.start = *start;
     if (!rearBogie(layout, setup.start, bogieSpacing))

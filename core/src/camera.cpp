@@ -21,7 +21,12 @@ void applyClamp(Camera& camera, Vec2 map, Vec2 view) {
 }
 
 // After a pan of the shown centre: clamp, and remember the result as the wanted centre.
-void clampCamera(Camera& camera, Vec2 map, Vec2 view) {
+// With no movement the wanted centre is kept, so a resize can still restore it.
+void clampCamera(Camera& camera, Vec2 map, Vec2 view, bool moved) {
+    if (!moved) {
+        applyClamp(camera, map, view);
+        return;
+    }
     camera.wanted = camera.centre;
     applyClamp(camera, map, view);
     camera.wanted = camera.centre;
@@ -47,7 +52,7 @@ void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& se
     }
     camera.centre.x += dx * settings.keyPanSpeed * dt;
     camera.centre.y += dy * settings.keyPanSpeed * dt;
-    clampCamera(camera, map, view);
+    clampCamera(camera, map, view, dx != 0 || dy != 0);
 }
 
 void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSettings& settings,
@@ -60,7 +65,7 @@ void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSe
     }
     camera.centre.x += dx * settings.wheelUnit;
     camera.centre.y += dy * settings.wheelUnit;
-    clampCamera(camera, map, view);
+    clampCamera(camera, map, view, dx != 0 || dy != 0);
 }
 
 std::string describe(const Camera& camera) {

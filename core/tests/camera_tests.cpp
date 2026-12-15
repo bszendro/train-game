@@ -128,9 +128,11 @@ TEST_CASE("growing the view past the GameMap and shrinking it back keeps the ori
 TEST_CASE("panning after a resize continues from the centre shown") {
     Camera c = makeCamera({800, 600}, kMap, kView);
     resizeView(c, kMap, {2500, 1500});
-    panByKeys(c, {}, 1.0, kSettings, kMap, {2500, 1500});
+    PanKeys right;
+    right.right = true;
+    panByKeys(c, right, 1.0, kSettings, kMap, {2500, 1500});
     resizeView(c, kMap, kView);
-    requireNear(c.centre, {1000, 500});  // the pan call took the shown centre as the new desire
+    requireNear(c.centre, {1000, 500});  // a real pan took the shown centre as the new desire
 }
 
 TEST_CASE("shift keeps native horizontal motion and converts vertical only when there is none") {
@@ -139,4 +141,12 @@ TEST_CASE("shift keeps native horizontal motion and converts vertical only when 
     requireNear(c.centre, {830, 600});
     panByWheel(c, -1, 5, true, kSettings, kMap, kView);
     requireNear(c.centre, {820, 600});
+}
+
+TEST_CASE("a no-key pan while the view is small does not lose the centre for a later regrow") {
+    Camera c = makeCamera({800, 600}, kMap, kView);
+    resizeView(c, kMap, {2500, 1500});
+    panByKeys(c, {}, 1.0, kSettings, kMap, {2500, 1500});  // main calls this every frame
+    resizeView(c, kMap, kView);
+    requireNear(c.centre, {800, 600});
 }
