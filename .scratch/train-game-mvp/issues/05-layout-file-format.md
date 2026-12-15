@@ -36,7 +36,7 @@ Resolved 2026-12-12 (grilling). No ADR: the choices are easy to reverse while th
 - `state`: optional index, default 0 (only switches will have more than one).
 - Placement, exactly one of:
   - `"at": [x, y, angle]`: the piece's origin (joint A) at x, y, its local +x axis at `angle`. **The first piece must use `at`.**
-  - `"attach": { "joint"?, "to"? }`: my `joint` (default **A**) touches `to` with opposite heading, and the connection is created both ways. `to` defaults to the **first unconnected joint (letter order) of the previous piece**, evaluated at placement time (before `connections`).
+  - `"attach": { "joint"?, "to"? }`: my `joint` (default **A**) touches `to` with opposite heading, and the connection is created both ways. `to` defaults to the **first unconnected joint (letter order) of the previous piece, skipping joint A if that piece was placed with `at`** (otherwise the chain would run backwards from the first piece's origin; to attach to such an A, give an explicit `to`), evaluated at placement time (before `connections`).
   - Neither field present = `"attach": {}`.
 
 **Joint reference:** always the object `{ "piece": <id>, "joint": <letter> }`; joints are letters A, B, C… (A = index 0). In `train.start` it is `piece` + `entry` + `distance`.
