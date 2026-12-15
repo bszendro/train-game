@@ -19,7 +19,7 @@ What concrete file syntax expresses the representation from [Layout representati
 
 Resolved 2026-12-12 (grilling). No ADR: the choices are easy to reverse while there is no editor.
 
-**Syntax:** JSON, parsed by nlohmann/json with `ignore_comments` (so `//` comments are allowed). File: `gamemaps/default.json`, resolved relative to the executable's directory (`SDL_GetBasePath`; inside `.app/Contents/Resources` on macOS). A command-line override belongs to [Agent verification environment](07-agent-verification-environment.md).
+**Syntax:** JSON, parsed by nlohmann/json with `ignore_comments` (so `//` comments are allowed). File: `gamemaps/default.json`, resolved relative to the executable's directory (`SDL_GetBasePath`; a plain executable with `gamemaps/` copied beside it on every platform, no `.app` bundle: amended 2026-12-15 by [Project skeleton](12-project-skeleton.md)). A command-line override belongs to [Agent verification environment](07-agent-verification-environment.md).
 
 **Units:** mm; angles in **degrees**, CCW, y up (converted to radians on load).
 

@@ -17,7 +17,7 @@ In this container, always use the `headless` preset. It sets `SDL_UNIX_CONSOLE_B
 
 ```
 SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software \
-  build/headless/<game> --gamemap gamemaps/test/r1-oval.json \
+  build/headless/model_train --gamemap gamemaps/test/r1-oval.json \
   --script "wait 30; key Return; wait 120; shot testing-log/007-loco-on-oval.png"
 ```
 

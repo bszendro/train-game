@@ -36,10 +36,11 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
 - [Track and locomotive rendering](issues/09-track-rendering.md): style A "Model" from the prototype, as is: felt-green background, 40 mm ballast, 30×3 mm sleepers at ~7.5 mm evenly spaced per piece, 1 mm rails at ±8.25 mm, rail joiners at joints, arcs tessellated by ImGui max error 0.3 px; locomotive 190×36 mm dark red box with a lighter cab, centred between its two bogies. No debug overlay.
 - [Core library unit tests](issues/10-core-unit-tests.md): Catch2 v3 via FetchContent, `core_tests` run by `ctest --preset headless`; test-first with the `tdd` skill (rules in `docs/agents/unit-testing.md`); tests use a test catalog passed in (`S100`, `C90`, fake `SW`), never Fleischmann values; joints stored, not derived; tolerance 1e-6 mm/rad; camera maths (pan speeds in one tweakable settings struct) and script parser move into core.
 - [Screen flow](issues/11-screen-flow.md): two screens (menu, game) plus a load-error modal over the menu; centred ImGui menu "Model Train" with Start/Quit, keyboard nav, Start focused; Esc in game discards state (Start reloads the file), Esc on menu does nothing; window close quits at once; no on-screen text in game; dump `screen=menu|game|error` (+ `error=`).
+- [Project skeleton](issues/12-project-skeleton.md): `core/` (`train_core`, `core_tests`), `game/` (`model_train`), `gamemaps/` (+ `test/`), FetchContent pins in `cmake/Dependencies.cmake`; window "Model Train" 1280×800 pt resizable; plain executable everywhere, `gamemaps/` copied beside it post-build (no `.app`); `default` preset Ninja/Debug/host compiler, CMake ≥ 3.28; warnings as errors on our targets in `headless` only; user checks macOS via `docs/host-build.md` smoke checklist at milestones.
 
 ## Not yet specified
 
-_Nothing left in the fog: the remaining questions are open tickets._
+_Nothing: every ticket is resolved and the way to the destination is clear. Building can start._
 
 ## Out of scope
 
