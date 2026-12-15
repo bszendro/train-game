@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Build and core tests)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Runs headless with SDL's `offscreen` video driver and `software` renderer; no X server needed
 - [x] `--window WxH` sets the window size; scripted runs default to 800×600
@@ -14,3 +14,8 @@
 - [x] The state dump has plain `key=value` lines with at least `frame` and `time`; later tickets add fields
 - [x] `docs/agents/manual-testing.md` matches what was built (adjust it if a detail had to change)
 - [x] A `testing-log/` record shows a scripted run whose screenshot was opened and is felt green, and whose dump has the expected frame count; another run shows exit code 2 for a bad script
+
+## Comments
+
+Resolved on branch `integration/train-game-mvp-build`; all acceptance boxes verified.
+- Records: `testing-log/001-scripted-run-felt-green.md`, `testing-log/002-bad-script-exit-2.md` (git-ignored).

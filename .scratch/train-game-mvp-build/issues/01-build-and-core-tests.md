@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Layout, targets (`train_core`, `core_tests`, `model_train`) and namespace `train` as in [Project skeleton](../../train-game-mvp/issues/12-project-skeleton.md); every FetchContent pin (SDL 3.4.22, Dear ImGui 1.93.1, nlohmann/json, Catch2 v3) in one dependencies file; the chosen Catch2 and nlohmann/json tags recorded there
 - [x] Dear ImGui built as a static library with the SDL3 platform backend and the `SDL_Renderer` backend; `train_core` and `core_tests` link neither SDL nor ImGui
@@ -22,3 +22,7 @@
 - Window box left open: opens and quits on SIGTERM verified headless (testing-log/001), but felt colour, centring, size and title are not observable until the screenshot/dump runner (ticket 02) or a macOS run.
 - Script parser also covers `keydown`, `keyup` and `scroll` from docs/agents/manual-testing.md, beyond the four commands named in this ticket.
 - Catch2 pinned at v3.9.1, nlohmann/json at v3.12.0 (cmake/Dependencies.cmake). nlohmann/json is fetched but not yet linked by any target.
+
+## Comments
+
+Resolved on branch `integration/train-game-mvp-build`; all acceptance boxes verified.
