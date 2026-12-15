@@ -1,5 +1,7 @@
 #include "train/gamemap.hpp"
 
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <sstream>
@@ -77,7 +79,13 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog) {
             } else {
                 if (layout.pieces().empty()) throw LayoutError("first piece must use 'at'");
                 json attach = p.value("attach", json::object());
-                int joint = attach.contains("joint") ? jointIndex(attach["joint"]) : 0;
+                int joint = 0;
+                if (attach.contains("joint")) {
+                    joint = jointIndex(attach["joint"]);
+                    if (joint >= static_cast<int>(catalog.at(type).joints.size()))
+                        throw LayoutError("unknown joint '" + attach["joint"].get<std::string>() +
+                                          "' of '" + type + "'");
+                }
                 std::optional<JointRef> to;
                 if (attach.contains("to")) to = ref(attach["to"]);
                 index = layout.placeAttached(type, joint, to, state, id);
@@ -90,14 +98,18 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog) {
         result.map = GameMap{size, std::move(layout)};
     } catch (const std::exception& e) {
         result.map.reset();
+        // Messages quote names from the file, which may hold newlines; keep the error one line.
         result.error = e.what();
+        std::replace_if(result.error.begin(), result.error.end(),
+                        [](char c) { return c == '\n' || c == '\r'; }, ' ');
     }
     return result;
 }
 
 LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog) {
     std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    std::error_code ec;
+    if (!in || std::filesystem::is_directory(path, ec)) {
         LoadResult r;
         r.error = "cannot read file '" + path + "'";
         return r;

@@ -47,7 +47,6 @@ struct State {
     std::optional<train::GameMap> map;
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
-    bool openErrorPopup = false;
 };
 
 bool parseWindow(const char* text, int& w, int& h) {
@@ -97,15 +96,27 @@ std::string withTxtExtension(const std::string& file) {
     return file.substr(0, dot) + ".txt";
 }
 
+const char* screenName(Screen s) {
+    switch (s) {
+        case Screen::Menu: return "menu";
+        case Screen::Game: return "game";
+        case Screen::Error: return "error";
+    }
+    return "?";
+}
+
 bool writeDump(const std::string& file, const State& s) {
     std::ofstream out(file);
     if (!out) {
         std::fprintf(stderr, "error: cannot write dump '%s'\n", file.c_str());
         return false;
     }
-    const char* screen = s.screen == Screen::Menu ? "menu" : s.screen == Screen::Game ? "game" : "error";
-    out << "screen=" << screen << "\n";
-    if (s.screen == Screen::Error) out << "error=" << s.error << "\n";
+    out << "screen=" << screenName(s.screen) << "\n";
+    if (s.screen == Screen::Error) {
+        std::string error = s.error;  // the dump is line-based: keep the message on one line
+        std::replace_if(error.begin(), error.end(), [](char c) { return c == '\n' || c == '\r'; }, ' ');
+        out << "error=" << error << "\n";
+    }
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
     out << "frame=" << s.frame << "\n";
@@ -161,7 +172,6 @@ bool loadMap(const std::string& file, State& state) {
         state.mapFile = file;
         state.error = r.error;
         state.screen = Screen::Error;
-        state.openErrorPopup = true;
         return false;
     }
     state.map = std::move(r.map);
@@ -205,10 +215,7 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
 // The modal "Can't load GameMap" popup. OK, Return or Esc close it and return to the menu.
 void drawErrorPopup(State& state, bool& focusStart) {
     ImGuiIO& io = ImGui::GetIO();
-    if (state.openErrorPopup) {
-        ImGui::OpenPopup("Can't load GameMap");
-        state.openErrorPopup = false;
-    }
+    if (!ImGui::IsPopupOpen("Can't load GameMap")) ImGui::OpenPopup("Can't load GameMap");
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(io.DisplaySize.x * 0.8f, FLT_MAX));

@@ -70,6 +70,26 @@ TEST_CASE("a missing file fails and the message names the file") {
     LoadResult r = loadGameMapFile("no/such/file.json", testCatalog());
     REQUIRE_FALSE(r.ok());
     REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("cannot read file"));
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("no/such/file.json"));
+}
+
+TEST_CASE("a directory is reported as unreadable, not as invalid JSON") {
+    LoadResult r = loadGameMapFile(".", testCatalog());
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("cannot read file"));
+}
+
+TEST_CASE("an error message is a single line even when it quotes a name with a newline") {
+    LoadResult r = loadGameMap(withPieces(R"({"type": "a\nb", "at": [0, 0, 0]})"), testCatalog());
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("unknown piece type 'a b'"));
+    REQUIRE(r.error.find('\n') == std::string::npos);
+}
+
+TEST_CASE("an unknown joint in attach fails") {
+    requireLoadError(withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"type": "S100", "attach": {"joint": "Z"}})"),
+                     "unknown joint 'Z' of 'S100'");
 }
 
 TEST_CASE("bad JSON fails") { requireLoadError("{ \"format\": 1,, }", "invalid JSON"); }
