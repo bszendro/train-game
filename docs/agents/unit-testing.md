@@ -1,0 +1,27 @@
+# Unit testing
+
+How to build and test the core library. The decisions and the full list of cases to cover are in [Core library unit tests](../../.scratch/train-game-mvp/issues/10-core-unit-tests.md); this page is the working rules.
+
+## 1. Work test-first
+
+Load the `tdd` skill before writing or changing core library code, and work red-green-refactor through the cases listed in the ticket. The core library is everything without SDL or drawing: layout and loader, train movement, camera maths, script parser.
+
+## 2. Build and run
+
+```
+cmake --preset headless
+cmake --build --preset headless
+ctest --preset headless
+```
+
+`core_tests` links only against the core library. Unit tests are green before any check in the running app ([manual-testing.md](manual-testing.md)).
+
+## 3. Test with test data, not the catalog
+
+Tests check the code that works with piece types, never the Fleischmann catalog's values. Build layouts from the shared **test catalog** (`S100` straight, `C90` curve r = 100 turning left, `SW` fake two-state piece with a "can't enter" route), passed to the loader and Layout in place of the built-in catalog. Values that are tuning constants in the game (bogie spacing, pan speeds) are parameters in tests, so retuning breaks no test.
+
+Loader tests use small inline JSON strings written with the test catalog. Shipped `gamemaps/*.json` files are covered by app checks only.
+
+## 4. Compare with the tolerance helpers
+
+Compare doubles with `requireNear(point, point)` and `requireSameAngle(a, b)`: absolute tolerance 1e-6 (mm and radians), angle differences wrapped into (−π, π].

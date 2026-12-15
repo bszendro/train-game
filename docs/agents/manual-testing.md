@@ -1,6 +1,6 @@
 # Manual testing
 
-How to run the game in this Linux container (no display, no GPU), check a feature in the running app, and record the check for the user to review. Unit tests on the core library come first. A check in the app covers what unit tests can't reach: screens, input, drawing.
+How to run the game in this Linux container (no display, no GPU), check a feature in the running app, and record the check for the user to review. Unit tests on the core library come first ([unit-testing.md](unit-testing.md)). A check in the app covers what unit tests can't reach: screens, input, drawing.
 
 The flags and script commands below are part of the MVP spec ([Agent verification environment](../../.scratch/train-game-mvp/issues/07-agent-verification-environment.md)). If one doesn't exist yet, build it before relying on it.
 

@@ -15,7 +15,7 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
   - User's host is macOS; the agent works in a Linux Docker container and must be able to run the app and check screenshots itself.
   - Piece types use real Fleischmann Profi H0 geometry; world units are **millimetres**.
   - The layout representation must be **switch-ready** (pieces with 3+ endpoints) even though the MVP only implements straight and curve.
-  - MVP test layouts: (a) a minimal R1 oval, (b) the outer loop of `Gleisplan.jpg` without switches, as the acceptance test that the geometry closes.
+  - MVP test layouts: (a) a minimal R1 oval, (b) the outer loop of `Gleisplan.jpg` without switches (all-R2). Geometry closure is unit-tested with test pieces, not with these files (2026-12-15, see [Core library unit tests](issues/10-core-unit-tests.md)).
   - Procedural rendering (rails as lines, sleepers as ticks, the locomotive as a box), no sprites.
   - Train starts automatically at a fixed speed; player can only scroll. No zoom in the first version (withdrawn 2026-12-14).
   - On Start, one fixed layout file is loaded. Invalid file → ImGui modal error popup the player can only close, back to the menu.
@@ -34,11 +34,11 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
 - [Agent verification environment](issues/07-agent-verification-environment.md): SDL `offscreen` driver + software renderer, no X; CMake 4.5.1 / Ninja 1.13.2 in the image, SDL 3.4.22 / ImGui 1.93.1 via FetchContent; `headless` preset (`SDL_UNIX_CONSOLE_BUILD=ON`); flags `--gamemap`, `--window`, `--fixed-dt`, `--script` (wait / key / shot+dump / dump, exit 2 on bad script); append-only `testing-log/` records. Rules in `docs/agents/manual-testing.md`. No zoom in v1.
 - [Camera controls](issues/08-camera-controls.md): 1 mm = 1 pt, high pixel density on; arrow keys/WASD at 1000 pt/s (diagonal normalised) + wheel/trackpad at 40 pt/unit (Shift = horizontal); view starts centred on the locomotive, clamped to the GameMap (centred on axes smaller than the window); resizable window keeps its centre; script gains `keydown`/`keyup`/`scroll`.
 - [Track and locomotive rendering](issues/09-track-rendering.md): style A "Model" from the prototype, as is: felt-green background, 40 mm ballast, 30×3 mm sleepers at ~7.5 mm evenly spaced per piece, 1 mm rails at ±8.25 mm, rail joiners at joints, arcs tessellated by ImGui max error 0.3 px; locomotive 190×36 mm dark red box with a lighter cab, centred between its two bogies. No debug overlay.
+- [Core library unit tests](issues/10-core-unit-tests.md): Catch2 v3 via FetchContent, `core_tests` run by `ctest --preset headless`; test-first with the `tdd` skill (rules in `docs/agents/unit-testing.md`); tests use a test catalog passed in (`S100`, `C90`, fake `SW`), never Fleischmann values; joints stored, not derived; tolerance 1e-6 mm/rad; camera maths (pan speeds in one tweakable settings struct) and script parser move into core.
 
 ## Not yet specified
 
-- **Screen / state flow**: menu → game → (error modal) → menu, Esc handling, Quit. Probably small; may stay an implementation detail.
-- **Project skeleton**: repo layout and executable name, the `default` preset on macOS/Windows, how those builds are checked by hand. Versions, presets and command-line flags are settled.
+_Nothing left in the fog: the remaining questions are open tickets._
 
 ## Out of scope
 

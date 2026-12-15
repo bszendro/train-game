@@ -15,3 +15,7 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 ### Manual testing
 
 Before calling a feature done, run the app headless and check it (scripted runs, `dump`, screenshots, recording results in `testing-log/`): see `docs/agents/manual-testing.md`.
+
+### Unit testing
+
+Writing or changing core library code: work test-first with the `tdd` skill, using the test catalog and tolerance helpers: see `docs/agents/unit-testing.md`.
