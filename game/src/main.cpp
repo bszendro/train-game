@@ -51,6 +51,7 @@ struct State {
     train::Camera camera;                   // set when the game screen opens
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
+    std::string display;  // display diagnostics, refreshed every frame (lines for the dump)
 };
 
 bool parseWindow(const char* text, int& w, int& h) {
@@ -136,6 +137,7 @@ bool writeDump(const std::string& file, const State& s) {
     if (s.screen == Screen::Game && s.map && s.loco) {
         out << train::describe(s.map->layout, *s.loco, train::kBogieSpacing);
     }
+    out << s.display;
     out << "frame=" << s.frame << "\n";
     char buf[64];
     std::snprintf(buf, sizeof buf, "%.6f", s.time);
@@ -464,6 +466,24 @@ int main(int argc, char** argv) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+        {
+            int ow = 0, oh = 0, ww = 0, wh = 0;
+            SDL_GetCurrentRenderOutputSize(renderer, &ow, &oh);
+            SDL_GetWindowSize(window, &ww, &wh);
+            float rsx = 1.f, rsy = 1.f;
+            SDL_GetRenderScale(renderer, &rsx, &rsy);
+            char buf[512];
+            std::snprintf(buf, sizeof buf,
+                          "window_pt=%dx%d\nrender_output_px=%dx%d\npixel_density=%.3f\n"
+                          "render_scale=%.3fx%.3f\nimgui_display_size=%.1fx%.1f\n"
+                          "imgui_framebuffer_scale=%.3fx%.3f\nimgui_font_tex=%s\n",
+                          ww, wh, ow, oh, SDL_GetWindowPixelDensity(window), rsx, rsy,
+                          io.DisplaySize.x, io.DisplaySize.y, io.DisplayFramebufferScale.x,
+                          io.DisplayFramebufferScale.y,
+                          io.Fonts->TexData && io.Fonts->TexData->Status == ImTextureStatus_OK
+                              ? "ok" : "not-uploaded");
+            state.display = buf;
+        }
         if (state.screen == Screen::Menu || state.screen == Screen::Error)
             drawMenu(state, mapFile, focusStart, running);
         if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
