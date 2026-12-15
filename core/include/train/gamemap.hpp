@@ -21,4 +21,7 @@ struct LoadResult {
 // The `train` object is accepted and ignored for now. Angles in the file are degrees.
 LoadResult loadGameMap(std::string_view json, const Catalog& catalog);
 
+// Reads the file and loads it; an unreadable file is a load error too.
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog);
+
 }  // namespace train

@@ -5,11 +5,11 @@
 #include "imgui_impl_sdlrenderer3.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <variant>
 #include <vector>
@@ -37,7 +37,7 @@ struct Options {
     std::string gamemap;  // empty = default.json beside the executable
 };
 
-enum class Screen { Menu, Game };
+enum class Screen { Menu, Game, Error };
 
 // Everything the state dump reports. Later tickets add fields.
 struct State {
@@ -46,6 +46,8 @@ struct State {
     double time = 0.0;
     std::optional<train::GameMap> map;
     std::string mapFile;
+    std::string error;  // message shown by the error popup (Screen::Error)
+    bool openErrorPopup = false;
 };
 
 bool parseWindow(const char* text, int& w, int& h) {
@@ -101,7 +103,9 @@ bool writeDump(const std::string& file, const State& s) {
         std::fprintf(stderr, "error: cannot write dump '%s'\n", file.c_str());
         return false;
     }
-    out << "screen=" << (s.screen == Screen::Menu ? "menu" : "game") << "\n";
+    const char* screen = s.screen == Screen::Menu ? "menu" : s.screen == Screen::Game ? "game" : "error";
+    out << "screen=" << screen << "\n";
+    if (s.screen == Screen::Error) out << "error=" << s.error << "\n";
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
     out << "frame=" << s.frame << "\n";
@@ -149,18 +153,15 @@ void pushKey(SDL_Keycode key, bool down) {
     SDL_PushEvent(&e);
 }
 
-// Reads the GameMap file from disk. Returns false (after printing why) on failure.
+// Loads the GameMap file. On failure the error popup opens over the menu.
 bool loadMap(const std::string& file, State& state) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) {
-        std::fprintf(stderr, "error: cannot read GameMap '%s'\n", file.c_str());
-        return false;
-    }
-    std::stringstream text;
-    text << in.rdbuf();
-    train::LoadResult r = train::loadGameMap(text.str(), train::fleischmannCatalog());
+    train::LoadResult r = train::loadGameMapFile(file, train::fleischmannCatalog());
     if (!r.ok()) {
         std::fprintf(stderr, "error: GameMap '%s': %s\n", file.c_str(), r.error.c_str());
+        state.mapFile = file;
+        state.error = r.error;
+        state.screen = Screen::Error;
+        state.openErrorPopup = true;
         return false;
     }
     state.map = std::move(r.map);
@@ -199,6 +200,40 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
         if (ImGui::Button("Quit", size)) running = false;
     }
     ImGui::End();
+}
+
+// The modal "Can't load GameMap" popup. OK, Return or Esc close it and return to the menu.
+void drawErrorPopup(State& state, bool& focusStart) {
+    ImGuiIO& io = ImGui::GetIO();
+    if (state.openErrorPopup) {
+        ImGui::OpenPopup("Can't load GameMap");
+        state.openErrorPopup = false;
+    }
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(io.DisplaySize.x * 0.8f, FLT_MAX));
+    if (ImGui::BeginPopupModal("Can't load GameMap", nullptr,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::PushTextWrapPos(io.DisplaySize.x * 0.7f);
+        ImGui::TextWrapped("File: %s", state.mapFile.c_str());
+        ImGui::Spacing();
+        ImGui::TextWrapped("%s", state.error.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        // The Return that pressed Start is still down in the frame the popup opens: ignore keys then.
+        const bool appearing = ImGui::IsWindowAppearing();
+        if (appearing) ImGui::SetKeyboardFocusHere();
+        bool close = ImGui::Button("OK", ImVec2(kMenuButtonWidth * 0.5f, 0.0f));
+        close |= !appearing && (ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+                                ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                                ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false));
+        if (close) {
+            ImGui::CloseCurrentPopup();
+            state.screen = Screen::Menu;
+            focusStart = true;
+        }
+        ImGui::EndPopup();
+    }
 }
 
 // Runs the parsed script one frame at a time.
@@ -332,7 +367,9 @@ int main(int argc, char** argv) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (state.screen == Screen::Menu) drawMenu(state, mapFile, focusStart, running);
+        if (state.screen == Screen::Menu || state.screen == Screen::Error)
+            drawMenu(state, mapFile, focusStart, running);
+        if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
         if (state.screen == Screen::Game && state.map)
             drawTrack(ImGui::GetBackgroundDrawList(), state.map->layout, state.map->size,
                              io.DisplaySize, SDL_GetWindowPixelDensity(window));

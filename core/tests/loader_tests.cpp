@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <catch2/matchers/catch_matchers_string.hpp>
+
 #include <numbers>
 
 #include "test_catalog.hpp"
@@ -47,4 +49,104 @@ TEST_CASE("a valid file loads with poses, connections and defaults") {
     REQUIRE(ps[3].connections[0] == JointRef{2, 1});
     REQUIRE(ps[2].connections[1] == JointRef{3, 0});
     REQUIRE(ps[2].id == "branch");
+}
+
+namespace {
+
+// Loading must fail, and the message must name the problem.
+void requireLoadError(const std::string& json, const std::string& expected) {
+    LoadResult r = loadGameMap(json, testCatalog());
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring(expected));
+}
+
+std::string withPieces(const std::string& pieces, const std::string& extra = "") {
+    return R"({"format": 1, "size": [1000, 500], "pieces": [)" + pieces + "]" + extra + "}";
+}
+
+}  // namespace
+
+TEST_CASE("a missing file fails and the message names the file") {
+    LoadResult r = loadGameMapFile("no/such/file.json", testCatalog());
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("cannot read file"));
+}
+
+TEST_CASE("bad JSON fails") { requireLoadError("{ \"format\": 1,, }", "invalid JSON"); }
+
+TEST_CASE("an unknown format fails") {
+    requireLoadError(R"({"format": 2, "size": [1, 1], "pieces": []})", "unknown format 2");
+}
+
+TEST_CASE("a missing format fails") {
+    requireLoadError(R"({"size": [1, 1], "pieces": []})", "format");
+}
+
+TEST_CASE("a missing size fails") {
+    requireLoadError(R"({"format": 1, "pieces": []})", "size");
+}
+
+TEST_CASE("a malformed size fails") {
+    requireLoadError(R"({"format": 1, "size": [100], "pieces": []})", "size");
+    requireLoadError(R"({"format": 1, "size": "big", "pieces": []})", "size");
+    requireLoadError(R"({"format": 1, "size": [0, 500], "pieces": []})", "size");
+}
+
+TEST_CASE("an unknown piece type fails") {
+    requireLoadError(withPieces(R"({"type": "X9", "at": [0, 0, 0]})"), "unknown piece type 'X9'");
+}
+
+TEST_CASE("a first piece without at fails") {
+    requireLoadError(withPieces(R"({"type": "S100"})"), "first piece must use 'at'");
+}
+
+TEST_CASE("a piece with both at and attach fails") {
+    requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]},
+                                  {"type": "S100", "at": [0, 0, 0], "attach": {}})"),
+                     "both 'at' and 'attach'");
+}
+
+TEST_CASE("a duplicate id fails") {
+    requireLoadError(withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"id": "a", "type": "S100"})"),
+                     "duplicate id 'a'");
+}
+
+TEST_CASE("a reference to an unknown id fails") {
+    requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]})",
+                                R"(, "connections": [[{"piece": "nope", "joint": "A"},
+                                                      {"piece": "nope", "joint": "B"}]])"),
+                     "unknown piece id 'nope'");
+}
+
+TEST_CASE("a reference to an unknown joint fails") {
+    requireLoadError(withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"id": "b", "type": "S100", "at": [500, 0, 0]})",
+                                R"(, "connections": [[{"piece": "a", "joint": "Z"},
+                                                      {"piece": "b", "joint": "A"}]])"),
+                     "unknown joint 'Z' of 'S100'");
+}
+
+TEST_CASE("a default target that cannot be resolved fails") {
+    // A one-joint buffer stop, local to this test: nothing is left to attach to after it.
+    Catalog catalog = testCatalog();
+    PieceType stop;
+    stop.id = "STOP";
+    stop.joints = {{{0, 0}, std::numbers::pi}};
+    stop.states = {State{{kDeadEnd}}};
+    catalog[stop.id] = stop;
+    LoadResult r = loadGameMap(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "STOP"},
+                                           {"type": "S100"})"),
+                               catalog);
+    REQUIRE_FALSE(r.ok());
+    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring("no free joint"));
+}
+
+TEST_CASE("a joint connected twice fails") {
+    requireLoadError(withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"id": "b", "type": "S100"},
+                                  {"id": "c", "type": "S100", "at": [900, 0, 0]})",
+                                R"(, "connections": [[{"piece": "a", "joint": "B"},
+                                                      {"piece": "c", "joint": "A"}]])"),
+                     "connected twice");
 }
