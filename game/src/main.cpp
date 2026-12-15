@@ -8,11 +8,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <variant>
 #include <vector>
 
+#include "track_draw.hpp"
 #include "train/app.hpp"
+#include "train/catalog.hpp"
+#include "train/gamemap.hpp"
 #include "train/script.hpp"
 
 namespace {
@@ -29,6 +34,7 @@ struct Options {
     bool windowGiven = false;
     bool scripted = false;
     std::string script;
+    std::string gamemap;  // empty = default.json beside the executable
 };
 
 enum class Screen { Menu, Game };
@@ -38,6 +44,8 @@ struct State {
     Screen screen = Screen::Menu;
     long frame = 0;
     double time = 0.0;
+    std::optional<train::GameMap> map;
+    std::string mapFile;
 };
 
 bool parseWindow(const char* text, int& w, int& h) {
@@ -63,6 +71,8 @@ bool parseArgs(int argc, char** argv, Options& o) {
                 return false;
             }
             o.windowGiven = true;
+        } else if (a == "--gamemap" && i + 1 < argc) {
+            o.gamemap = argv[++i];
         } else if (a == "--script" && i + 1 < argc) {
             o.script = argv[++i];
             o.scripted = true;
@@ -92,6 +102,8 @@ bool writeDump(const std::string& file, const State& s) {
         return false;
     }
     out << "screen=" << (s.screen == Screen::Menu ? "menu" : "game") << "\n";
+    out << "gamemap=" << s.mapFile << "\n";
+    if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
     out << "frame=" << s.frame << "\n";
     char buf[64];
     std::snprintf(buf, sizeof buf, "%.6f", s.time);
@@ -137,11 +149,30 @@ void pushKey(SDL_Keycode key, bool down) {
     SDL_PushEvent(&e);
 }
 
+// Reads the GameMap file from disk. Returns false (after printing why) on failure.
+bool loadMap(const std::string& file, State& state) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) {
+        std::fprintf(stderr, "error: cannot read GameMap '%s'\n", file.c_str());
+        return false;
+    }
+    std::stringstream text;
+    text << in.rdbuf();
+    train::LoadResult r = train::loadGameMap(text.str(), train::fleischmannCatalog());
+    if (!r.ok()) {
+        std::fprintf(stderr, "error: GameMap '%s': %s\n", file.c_str(), r.error.c_str());
+        return false;
+    }
+    state.map = std::move(r.map);
+    state.mapFile = file;
+    return true;
+}
+
 constexpr float kMenuTitleSize = 44.0f;
 constexpr float kMenuButtonWidth = 220.0f;
 
 // Draws the centred menu. `focusStart` is true on the first frame after the menu opens.
-void drawMenu(State& state, bool& focusStart, bool& running) {
+void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& running) {
     ImGuiIO& io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                             ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -163,7 +194,7 @@ void drawMenu(State& state, bool& focusStart, bool& running) {
         }
         const float indent = (ImGui::GetWindowWidth() - kMenuButtonWidth) * 0.5f;
         ImGui::SetCursorPosX(indent);
-        if (ImGui::Button("Start", size)) state.screen = Screen::Game;
+        if (ImGui::Button("Start", size) && loadMap(mapFile, state)) state.screen = Screen::Game;
         ImGui::SetCursorPosX(indent);
         if (ImGui::Button("Quit", size)) running = false;
     }
@@ -272,6 +303,11 @@ int main(int argc, char** argv) {
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+    std::string mapFile = opts.gamemap;
+    if (mapFile.empty()) {
+        const char* base = SDL_GetBasePath();
+        mapFile = std::string(base ? base : "") + "gamemaps/default.json";
+    }
     bool focusStart = true;
     ScriptRunner runner(std::move(commands));
     State state;
@@ -296,7 +332,10 @@ int main(int argc, char** argv) {
         ImGui_ImplSDLRenderer3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
-        if (state.screen == Screen::Menu) drawMenu(state, focusStart, running);
+        if (state.screen == Screen::Menu) drawMenu(state, mapFile, focusStart, running);
+        if (state.screen == Screen::Game && state.map)
+            drawTrack(ImGui::GetBackgroundDrawList(), state.map->layout, state.map->size,
+                             io.DisplaySize, SDL_GetWindowPixelDensity(window));
         ImGui::Render();
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
 

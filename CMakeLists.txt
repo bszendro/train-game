@@ -25,12 +25,20 @@ enable_testing()
 
 # Core library: no SDL, no ImGui.
 add_library(train_core STATIC
-  core/src/script.cpp)
+  core/src/script.cpp
+  core/src/piece_type.cpp
+  core/src/layout.cpp
+  core/src/gamemap.cpp
+  core/src/catalog.cpp)
+target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(train_core PUBLIC core/include)
 train_target_warnings(train_core)
 
 # Unit tests: link only train_core + Catch2.
 add_executable(core_tests
+  core/tests/layout_tests.cpp
+  core/tests/loader_tests.cpp
+  core/tests/piece_type_tests.cpp
   core/tests/script_tests.cpp
   core/tests/tolerance_tests.cpp)
 target_link_libraries(core_tests PRIVATE train_core Catch2::Catch2WithMain)
@@ -40,7 +48,7 @@ include(Catch)
 catch_discover_tests(core_tests)
 
 # The game.
-add_executable(model_train game/src/main.cpp)
+add_executable(model_train game/src/main.cpp game/src/track_draw.cpp)
 target_link_libraries(model_train PRIVATE train_core SDL3::SDL3 imgui)
 train_target_warnings(model_train)
 add_custom_command(TARGET model_train POST_BUILD
