@@ -20,4 +20,4 @@ macOS smoke check, run by the user: all items pass (menu, Start with the train r
 - The loop touched the right edge of the map (`7857b6c`, `testing-log/031`); the map is now 2950 x 950 mm with equal green margins on all sides (`76074b6`, `testing-log/032`).
 - GameMaps are now copied into the build folder on every build (`c68aa95`).
 
-One cosmetic issue remains: [09](09-redraw-during-live-resize.md).
+One cosmetic issue remains, deliberately not fixed: the contents are not redrawn while a window border is being dragged on macOS (SDL runs a modal loop there). It is cosmetic, always visible, and the fix (an event watch that renders from inside the modal loop) is risky.
