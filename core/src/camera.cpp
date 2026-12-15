@@ -14,20 +14,28 @@ double clampAxis(double c, double map, double view) {
     return std::clamp(c, view * 0.5, map - view * 0.5);
 }
 
+// Clamp the shown centre from the wanted one.
+void applyClamp(Camera& camera, Vec2 map, Vec2 view) {
+    camera.centre.x = clampAxis(camera.wanted.x, map.x, view.x);
+    camera.centre.y = clampAxis(camera.wanted.y, map.y, view.y);
+}
+
+// After a pan of the shown centre: clamp, and remember the result as the wanted centre.
 void clampCamera(Camera& camera, Vec2 map, Vec2 view) {
-    camera.centre.x = clampAxis(camera.centre.x, map.x, view.x);
-    camera.centre.y = clampAxis(camera.centre.y, map.y, view.y);
+    camera.wanted = camera.centre;
+    applyClamp(camera, map, view);
+    camera.wanted = camera.centre;
 }
 
 }  // namespace
 
 Camera makeCamera(Vec2 target, Vec2 map, Vec2 view) {
-    Camera camera{target};
-    clampCamera(camera, map, view);
+    Camera camera{target, target};
+    applyClamp(camera, map, view);
     return camera;
 }
 
-void resizeView(Camera& camera, Vec2 map, Vec2 view) { clampCamera(camera, map, view); }
+void resizeView(Camera& camera, Vec2 map, Vec2 view) { applyClamp(camera, map, view); }
 
 void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& settings, Vec2 map,
                Vec2 view) {
@@ -45,7 +53,9 @@ void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& se
 void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSettings& settings,
                 Vec2 map, Vec2 view) {
     if (shift) {
-        dx -= dy;  // wheel up moves the view left, as it moves it up without Shift
+        // Wheel up moves the view left, as it moves it up without Shift. A native horizontal
+        // delta wins, so a diagonal scroll never cancels itself.
+        if (dx == 0) dx = -dy;
         dy = 0;
     }
     camera.centre.x += dx * settings.wheelUnit;

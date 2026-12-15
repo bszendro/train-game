@@ -112,6 +112,31 @@ TEST_CASE("wheel panning stops at the edge") {
 }
 
 TEST_CASE("describe gives camera_x and camera_y with 3 decimals") {
-    Camera c{{1.5, -2.25}};
+    Camera c{{1.5, -2.25}, {1.5, -2.25}};
     REQUIRE(describe(c) == "camera_x=1.500\ncamera_y=-2.250\n");
+}
+
+TEST_CASE("growing the view past the GameMap and shrinking it back keeps the original centre") {
+    Camera c = makeCamera({800, 600}, kMap, kView);
+    resizeView(c, kMap, {2500, 1500});
+    requireNear(c.centre, {1000, 500});  // centred while the GameMap is smaller than the view
+    resizeView(c, kMap, {2500, 1500});   // calling again every frame changes nothing
+    resizeView(c, kMap, kView);
+    requireNear(c.centre, {800, 600});
+}
+
+TEST_CASE("panning after a resize continues from the centre shown") {
+    Camera c = makeCamera({800, 600}, kMap, kView);
+    resizeView(c, kMap, {2500, 1500});
+    panByKeys(c, {}, 1.0, kSettings, kMap, {2500, 1500});
+    resizeView(c, kMap, kView);
+    requireNear(c.centre, {1000, 500});  // the pan call took the shown centre as the new desire
+}
+
+TEST_CASE("shift keeps native horizontal motion and converts vertical only when there is none") {
+    Camera c = makeCamera({800, 600}, kMap, kView);
+    panByWheel(c, 3, 3, true, kSettings, kMap, kView);
+    requireNear(c.centre, {830, 600});
+    panByWheel(c, -1, 5, true, kSettings, kMap, kView);
+    requireNear(c.centre, {820, 600});
 }

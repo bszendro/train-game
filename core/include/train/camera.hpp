@@ -22,13 +22,16 @@ struct PanKeys {
 };
 
 struct Camera {
-    Vec2 centre;
+    Vec2 centre;  // the clamped centre actually shown (and dumped)
+    Vec2 wanted;  // the unclamped centre last chosen; a resize clamps this, not `centre`
 };
 
 // A camera with `target` at the view centre, clamped to the GameMap.
 Camera makeCamera(Vec2 target, Vec2 map, Vec2 view);
 
 // After the view size changed: the same world point stays at the centre, then clamps again.
+// Safe to call every frame; growing the view past the GameMap and shrinking back restores the
+// original centre. A pan takes the shown centre as the new wanted one.
 void resizeView(Camera& camera, Vec2 map, Vec2 view);
 
 // Held keys for `dt` seconds; diagonals are normalised, opposite keys cancel.
@@ -36,7 +39,7 @@ void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& se
                Vec2 view);
 
 // A wheel / trackpad event in the OS's scroll direction (positive y = up, positive x = right).
-// With `shift`, vertical motion becomes horizontal.
+// With `shift`, vertical motion becomes horizontal, but only when there is no horizontal motion.
 void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSettings& settings,
                 Vec2 map, Vec2 view);
 

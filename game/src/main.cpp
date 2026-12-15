@@ -408,9 +408,23 @@ int main(int argc, char** argv) {
     int exitCode = 0;
     bool running = true;
     Input input;
+    Screen lastScreen = state.screen;
     const train::CameraSettings cameraSettings;  // 1000 pt/s keys, 40 pt per wheel unit
     Uint64 last = SDL_GetTicksNS();
     while (running) {
+        // Measure the step first, so key panning is applied before this frame is drawn.
+        // The fixed step when given (always with --script), measured otherwise.
+        Uint64 now = SDL_GetTicksNS();
+        double dt = opts.fixedDt > 0
+                        ? opts.fixedDt
+                        : std::min(static_cast<double>(now - last) * 1e-9, train::kMaxDt);
+        last = now;
+        // A screen change (Start, back to the menu) drops held keys, so a key-up that went to
+        // another screen can't leave the camera panning.
+        if (state.screen != lastScreen) {
+            input = Input{};
+            lastScreen = state.screen;
+        }
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
@@ -421,13 +435,18 @@ int main(int argc, char** argv) {
             if (state.screen == Screen::Game && state.map) {
                 const ImVec2 d = io.DisplaySize;
                 const train::Vec2 view{d.x, d.y};
-                if (event.type == SDL_EVENT_MOUSE_WHEEL)
-                    train::panByWheel(state.camera, event.wheel.x, event.wheel.y, input.shift,
+                if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+                    // Shift from key events (scripted keydown LShift) or the live modifier state
+                    // (right whatever the event order, or a Shift key-up lost with the focus).
+                    const bool shift = input.shift || (SDL_GetModState() & SDL_KMOD_SHIFT) != 0;
+                    train::panByWheel(state.camera, event.wheel.x, event.wheel.y, shift,
                                       cameraSettings, state.map->size, view);
+                }
             }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
                 !event.key.repeat && state.screen == Screen::Game) {
                 state.screen = Screen::Menu;
+                input = Input{};
                 focusStart = true;
             }
         }
@@ -435,6 +454,8 @@ int main(int argc, char** argv) {
             // On resize the same world point stays at the centre, then clamps again.
             const ImVec2 d = io.DisplaySize;
             train::resizeView(state.camera, state.map->size, {d.x, d.y});
+            train::panByKeys(state.camera, input.pan, dt, cameraSettings, state.map->size,
+                             {d.x, d.y});
         }
         SDL_SetRenderDrawColor(renderer, train::kFeltGreen.r, train::kFeltGreen.g,
                                train::kFeltGreen.b, 255);
@@ -467,17 +488,7 @@ int main(int argc, char** argv) {
         }
         SDL_RenderPresent(renderer);
 
-        // Advance sim time: the fixed step when given (always with --script), measured otherwise.
-        Uint64 now = SDL_GetTicksNS();
-        double dt = opts.fixedDt > 0
-                        ? opts.fixedDt
-                        : std::min(static_cast<double>(now - last) * 1e-9, train::kMaxDt);
-        last = now;
-        if (state.screen == Screen::Game && state.map) {
-            const ImVec2 d = io.DisplaySize;
-            train::panByKeys(state.camera, input.pan, dt, cameraSettings, state.map->size,
-                             {d.x, d.y});
-        }
+        // Advance sim time.
         if (state.screen == Screen::Game && state.map && state.loco)
             train::step(state.map->layout, *state.loco, dt, train::kBogieSpacing);
         state.time += dt;
