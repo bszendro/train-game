@@ -64,6 +64,9 @@ std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance
     auto len = pathLength(layout, pos.piece, pos.entry, pos.exit);
     if (!len) return std::nullopt;
     pos.s += distance;
+    // A closed loop of zero-length paths would never use up the distance: after more
+    // zero-length hops in a row than there are pieces, treat it as off the track.
+    int emptyHops = 0;
     while (pos.s > *len || pos.s < 0) {
         const bool forward = pos.s > *len;
         const double remainder = forward ? pos.s - *len : -pos.s;
@@ -81,6 +84,8 @@ std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance
         len = pathLength(layout, pos.piece, pos.entry, pos.exit);
         if (!len) return std::nullopt;
         if (!forward) pos.s = *len - remainder;
+        emptyHops = *len > 0 ? 0 : emptyHops + 1;
+        if (emptyHops > static_cast<int>(layout.pieces().size())) return std::nullopt;
     }
     return pos;
 }

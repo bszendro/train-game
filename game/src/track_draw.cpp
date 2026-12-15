@@ -28,7 +28,7 @@ constexpr float kBodyWidth = 36.0f;
 constexpr float kOutline = 1.0f;
 constexpr float kCabLength = 40.0f;
 constexpr float kCabWidth = 30.0f;
-constexpr double kCabOffset = 70.0;  // ahead of the body centre
+constexpr float kCabOffset = 70.0f;  // ahead of the body centre
 constexpr ImU32 kBodyColour = IM_COL32(150, 30, 30, 255);
 constexpr ImU32 kOutlineColour = IM_COL32(20, 20, 20, 255);
 constexpr ImU32 kCabColour = IM_COL32(200, 70, 60, 255);
@@ -120,6 +120,11 @@ void fillRect(const View& v, Vec2 c, Vec2 dir, float along, float across, ImU32 
     v.dl->AddQuadFilled(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), col);
 }
 
+View makeView(ImDrawList* dl, Vec2 mapSize, ImVec2 displaySize, float pixelsPerPoint) {
+    return {dl, {mapSize.x * 0.5, mapSize.y * 0.5}, {displaySize.x * 0.5f, displaySize.y * 0.5f},
+            1.0f / pixelsPerPoint};
+}
+
 template <typename F>
 void forEachPath(const Layout& layout, F&& f) {
     const auto& pieces = layout.pieces();
@@ -133,9 +138,8 @@ void forEachPath(const Layout& layout, F&& f) {
 }  // namespace
 
 void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displaySize,
-               float pixelsPerPoint, const train::Locomotive* loco, double bogieSpacing) {
-    View v{dl, {mapSize.x * 0.5, mapSize.y * 0.5}, {displaySize.x * 0.5f, displaySize.y * 0.5f},
-           1.0f / pixelsPerPoint};
+               float pixelsPerPoint) {
+    View v = makeView(dl, mapSize, displaySize, pixelsPerPoint);
 
     forEachPath(layout, [&](const WorldPath& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
 
@@ -167,17 +171,19 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displa
             }
         }
     }
+}
 
-    if (loco) {
-        auto rear = train::rearBogie(layout, loco->front, bogieSpacing);
-        if (!rear) return;
+void drawLocomotive(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displaySize,
+                    float pixelsPerPoint, const train::Locomotive& loco, double bogieSpacing) {
+    auto rear = train::rearBogie(layout, loco.front, bogieSpacing);
+    if (rear) {
+        View v = makeView(dl, mapSize, displaySize, pixelsPerPoint);
         train::Pose body = train::bodyPose(train::poseAt(layout, *rear).pos,
-                                           train::poseAt(layout, loco->front).pos);
+                                           train::poseAt(layout, loco.front).pos);
         Vec2 dir{std::cos(body.heading), std::sin(body.heading)};
-        // The outline is a slightly larger rectangle under the body.
-        fillRect(v, body.pos, dir, kBodyLength + 2 * kOutline, kBodyWidth + 2 * kOutline,
-                 kOutlineColour);
-        fillRect(v, body.pos, dir, kBodyLength, kBodyWidth, kBodyColour);
+        // The 1 mm outline is centred on the 190 x 36 mm body's edge, as in the prototype.
+        fillRect(v, body.pos, dir, kBodyLength + kOutline, kBodyWidth + kOutline, kOutlineColour);
+        fillRect(v, body.pos, dir, kBodyLength - kOutline, kBodyWidth - kOutline, kBodyColour);
         Vec2 cab{body.pos.x + dir.x * kCabOffset, body.pos.y + dir.y * kCabOffset};
         fillRect(v, cab, dir, kCabLength, kCabWidth, kCabColour);
     }

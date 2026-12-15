@@ -422,10 +422,14 @@ int main(int argc, char** argv) {
         if (state.screen == Screen::Menu || state.screen == Screen::Error)
             drawMenu(state, mapFile, focusStart, running);
         if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
-        if (state.screen == Screen::Game && state.map)
-            drawTrack(ImGui::GetBackgroundDrawList(), state.map->layout, state.map->size,
-                      io.DisplaySize, SDL_GetWindowPixelDensity(window),
-                      state.loco ? &*state.loco : nullptr, train::kBogieSpacing);
+        if (state.screen == Screen::Game && state.map) {
+            ImDrawList* bg = ImGui::GetBackgroundDrawList();
+            float density = SDL_GetWindowPixelDensity(window);
+            drawTrack(bg, state.map->layout, state.map->size, io.DisplaySize, density);
+            if (state.loco)
+                drawLocomotive(bg, state.map->layout, state.map->size, io.DisplaySize, density,
+                               *state.loco, train::kBogieSpacing);
+        }
         ImGui::Render();
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
 

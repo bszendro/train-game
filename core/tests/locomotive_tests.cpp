@@ -106,6 +106,59 @@ TEST_CASE("walk backward lands at (X, J, length - remainder)") {
     requireAt(walk(l, {1, 0, 1, 50}, -50), 1, 0, 1, 0);  // exactly s = 0 stays
 }
 
+TEST_CASE("walk starting on a B -> A path, forward and backward") {
+    Layout l = chain();
+    // Forward leaves through A into piece 0, entered at its B and running B -> A.
+    requireAt(walk(l, {1, 1, 0, 30}, 90), 0, 1, 0, 20);
+    requireAt(walk(l, {1, 1, 0, 30}, 10), 1, 1, 0, 40);
+    // Backward leaves through B into piece 2, entered at its A, landing at (X, J) = (B, A).
+    requireAt(walk(l, {1, 1, 0, 10}, -30), 2, 1, 0, 80);
+}
+
+TEST_CASE("walk backward through the entry joint off the track") {
+    Layout l = lone();
+    REQUIRE_FALSE(walk(l, {0, 1, 0, 30}, -80));  // B -> A, backing out through B
+}
+
+TEST_CASE("step backing off the track through the entry joint reverts and stops") {
+    Layout l = lone();
+    Locomotive loco{{0, 0, 1, 5}, -300};
+    step(l, loco, 0.1, 0);
+    requireAt(loco.front, 0, 0, 1, 5);
+    REQUIRE(loco.speed == 0);
+}
+
+namespace {
+// A piece with no length: both joints at its origin.
+Catalog zeroCatalog() {
+    Catalog c = testCatalog();
+    PieceType z;
+    z.id = "Z";
+    z.joints = {{{0, 0}, pi}, {{0, 0}, 0}};
+    z.addPath(0, 1, Path::line({0, 0}, {0, 0}));
+    z.states = {State{{1, 0}}};
+    c[z.id] = z;
+    return c;
+}
+}  // namespace
+
+TEST_CASE("a zero-length piece in a chain is passed through") {
+    Layout l(zeroCatalog());
+    l.placeAt("S100", 0, 0, 0);
+    l.placeAttached("Z");
+    l.placeAttached("S100");
+    requireAt(walk(l, {0, 0, 1, 80}, 50), 2, 0, 1, 30);
+    requireAt(walk(l, {2, 0, 1, 20}, -50), 0, 0, 1, 70);
+}
+
+TEST_CASE("walking round a loop of zero-length pieces terminates off the track") {
+    Layout l(zeroCatalog());
+    int z = l.placeAt("Z", 0, 0, 0);
+    l.connect({z, 1}, {z, 0});
+    REQUIRE_FALSE(walk(l, {z, 0, 1, 0}, 10));
+    REQUIRE_FALSE(walk(l, {z, 0, 1, 0}, -10));
+}
+
 TEST_CASE("walk backward through a switch uses the reverse path") {
     Layout l(testCatalog());
     l.placeAt("S100", 0, 0, 0);                              // 0
@@ -169,8 +222,10 @@ TEST_CASE("rear bogie on an arc is a chord shorter than the spacing") {
     REQUIRE(rear);
     Vec2 f = poseAt(l, front).pos, r = poseAt(l, *rear).pos;
     double chord = std::hypot(f.x - r.x, f.y - r.y);
+    const double radius = testCatalog().at("C90").paths.at({0, 1}).radius;
     REQUIRE(chord < kSpacing);
-    REQUIRE_THAT(chord, Catch::Matchers::WithinAbs(2 * 100 * std::sin(0.5), 1e-6));
+    // Front at s = 150 and rear at s = 50: 100 mm of arc is 100 / radius radians.
+    REQUIRE_THAT(chord, Catch::Matchers::WithinAbs(2 * radius * std::sin(kSpacing / radius / 2), kTolerance));
 }
 
 TEST_CASE("body pose is the midpoint, heading rear to front") {
