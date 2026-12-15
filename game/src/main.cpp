@@ -18,12 +18,12 @@
 #include "train/app.hpp"
 #include "train/catalog.hpp"
 #include "train/gamemap.hpp"
+#include "train/locomotive.hpp"
 #include "train/script.hpp"
 
 namespace {
 
 constexpr double kScriptedDt = 1.0 / 60.0;  // sim seconds per frame in a scripted run
-constexpr double kMaxDt = 0.1;              // clamp for measured frame time in normal play
 constexpr int kScriptedWidth = 800;
 constexpr int kScriptedHeight = 600;
 constexpr int kExitBadUsage = 2;
@@ -35,6 +35,7 @@ struct Options {
     bool scripted = false;
     std::string script;
     std::string gamemap;  // empty = default.json beside the executable
+    double fixedDt = 0;   // seconds per frame; 0 = measured
 };
 
 enum class Screen { Menu, Game, Error };
@@ -45,6 +46,7 @@ struct State {
     long frame = 0;
     double time = 0.0;
     std::optional<train::GameMap> map;
+    std::optional<train::Locomotive> loco;  // set when the game screen opens
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
 };
@@ -74,6 +76,14 @@ bool parseArgs(int argc, char** argv, Options& o) {
             o.windowGiven = true;
         } else if (a == "--gamemap" && i + 1 < argc) {
             o.gamemap = argv[++i];
+        } else if (a == "--fixed-dt" && i + 1 < argc) {
+            char* end = nullptr;
+            o.fixedDt = std::strtod(argv[++i], &end);
+            if (end == argv[i] || *end != '\0' || !(o.fixedDt > 0)) {
+                std::fprintf(stderr, "error: --fixed-dt expects a positive number of seconds, got '%s'\n",
+                             argv[i]);
+                return false;
+            }
         } else if (a == "--script" && i + 1 < argc) {
             o.script = argv[++i];
             o.scripted = true;
@@ -82,6 +92,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
             return false;
         }
     }
+    if (o.scripted && o.fixedDt == 0) o.fixedDt = kScriptedDt;
     if (o.scripted && !o.windowGiven) {
         o.width = kScriptedWidth;
         o.height = kScriptedHeight;
@@ -119,6 +130,35 @@ bool writeDump(const std::string& file, const State& s) {
     }
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
+    if (s.screen == Screen::Game && s.map && s.loco) {
+        const train::Layout& layout = s.map->layout;
+        const train::Locomotive& loco = *s.loco;
+        const train::BogiePos& f = loco.front;
+        const auto& piece = layout.pieces()[f.piece];
+        train::Pose pose = train::poseAt(layout, f);
+        char b[256];
+        out << "loco_piece=" << f.piece << "\n";
+        if (!piece.id.empty()) out << "loco_piece_id=" << piece.id << "\n";
+        out << "loco_entry=" << static_cast<char>('A' + f.entry) << "\n";
+        out << "loco_exit=" << static_cast<char>('A' + f.exit) << "\n";
+        std::snprintf(b, sizeof b, "%.3f", f.s);
+        out << "loco_s=" << b << "\n";
+        std::snprintf(b, sizeof b, "%.3f", pose.pos.x);
+        out << "loco_x=" << b << "\n";
+        std::snprintf(b, sizeof b, "%.3f", pose.pos.y);
+        out << "loco_y=" << b << "\n";
+        std::snprintf(b, sizeof b, "%.3f", pose.heading * 180.0 / 3.14159265358979323846);
+        out << "loco_heading_deg=" << b << "\n";
+        std::snprintf(b, sizeof b, "%.3f", loco.speed);
+        out << "loco_speed=" << b << "\n";
+        if (auto rear = train::rearBogie(layout, f, train::kBogieSpacing)) {
+            train::Pose rp = train::poseAt(layout, *rear);
+            std::snprintf(b, sizeof b, "%.3f", rp.pos.x);
+            out << "rear_x=" << b << "\n";
+            std::snprintf(b, sizeof b, "%.3f", rp.pos.y);
+            out << "rear_y=" << b << "\n";
+        }
+    }
     out << "frame=" << s.frame << "\n";
     char buf[64];
     std::snprintf(buf, sizeof buf, "%.6f", s.time);
@@ -205,7 +245,12 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
         }
         const float indent = (ImGui::GetWindowWidth() - kMenuButtonWidth) * 0.5f;
         ImGui::SetCursorPosX(indent);
-        if (ImGui::Button("Start", size) && loadMap(mapFile, state)) state.screen = Screen::Game;
+        if (ImGui::Button("Start", size) && loadMap(mapFile, state)) {
+            state.screen = Screen::Game;
+            state.loco.reset();  // Start always puts the locomotive back at its start
+            if (state.map->train)
+                state.loco = train::Locomotive{state.map->train->start, state.map->train->speed};
+        }
         ImGui::SetCursorPosX(indent);
         if (ImGui::Button("Quit", size)) running = false;
     }
@@ -379,7 +424,8 @@ int main(int argc, char** argv) {
         if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
         if (state.screen == Screen::Game && state.map)
             drawTrack(ImGui::GetBackgroundDrawList(), state.map->layout, state.map->size,
-                             io.DisplaySize, SDL_GetWindowPixelDensity(window));
+                      io.DisplaySize, SDL_GetWindowPixelDensity(window),
+                      state.loco ? &*state.loco : nullptr, train::kBogieSpacing);
         ImGui::Render();
         ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
 
@@ -393,13 +439,14 @@ int main(int argc, char** argv) {
         }
         SDL_RenderPresent(renderer);
 
-        // Advance sim time: fixed 1/60 s per frame when scripted, measured (clamped) otherwise.
-        double dt = kScriptedDt;
-        if (!opts.scripted) {
-            Uint64 now = SDL_GetTicksNS();
-            dt = std::min(static_cast<double>(now - last) * 1e-9, kMaxDt);
-            last = now;
-        }
+        // Advance sim time: the fixed step when given (always with --script), measured otherwise.
+        Uint64 now = SDL_GetTicksNS();
+        double dt = opts.fixedDt > 0
+                        ? opts.fixedDt
+                        : std::min(static_cast<double>(now - last) * 1e-9, train::kMaxDt);
+        last = now;
+        if (state.screen == Screen::Game && state.map && state.loco)
+            train::step(state.map->layout, *state.loco, dt, train::kBogieSpacing);
         state.time += dt;
         ++state.frame;
     }

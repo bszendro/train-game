@@ -28,6 +28,7 @@ add_library(train_core STATIC
   core/src/script.cpp
   core/src/piece_type.cpp
   core/src/layout.cpp
+  core/src/locomotive.cpp
   core/src/gamemap.cpp
   core/src/catalog.cpp)
 target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
@@ -38,6 +39,7 @@ train_target_warnings(train_core)
 add_executable(core_tests
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp
+  core/tests/locomotive_tests.cpp
   core/tests/piece_type_tests.cpp
   core/tests/script_tests.cpp
   core/tests/tolerance_tests.cpp)

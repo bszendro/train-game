@@ -170,3 +170,67 @@ TEST_CASE("a joint connected twice fails") {
                                                       {"piece": "c", "joint": "A"}]])"),
                      "connected twice");
 }
+
+namespace {
+
+std::string withTrain(const std::string& train) {
+    return withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                        {"id": "sw", "type": "SW", "state": 1, "attach": {}})",
+                      R"(, "train": )" + train);
+}
+
+}  // namespace
+
+TEST_CASE("a valid train start and speed load as a bogie position") {
+    LoadResult r = loadGameMap(
+        withTrain(R"({"start": {"piece": "a", "entry": "A", "distance": 100}, "speed": -250})"),
+        testCatalog(), 40);
+    REQUIRE(r.ok());
+    REQUIRE(r.map->train.has_value());
+    REQUIRE(r.map->train->start == BogiePos{0, 0, 1, 100});
+    REQUIRE(r.map->train->speed == -250);
+}
+
+TEST_CASE("the train start follows the piece's state and entry") {
+    LoadResult r = loadGameMap(
+        withTrain(R"({"start": {"piece": "sw", "entry": "A", "distance": 5}, "speed": 10})"),
+        testCatalog(), 4);
+    REQUIRE(r.ok());
+    REQUIRE(r.map->train->start == BogiePos{1, 0, 2, 5});  // state 1 routes A -> C
+}
+
+TEST_CASE("speed defaults to 0 and a missing train is allowed") {
+    LoadResult r = loadGameMap(
+        withTrain(R"({"start": {"piece": "a", "entry": "B", "distance": 0}})"), testCatalog(), 0);
+    REQUIRE(r.ok());
+    REQUIRE(r.map->train->speed == 0);
+    REQUIRE(r.map->train->start == BogiePos{0, 1, 0, 0});
+    LoadResult none = loadGameMap(withPieces(R"({"type": "S100", "at": [0, 0, 0]})"), testCatalog());
+    REQUIRE(none.ok());
+    REQUIRE_FALSE(none.map->train.has_value());
+}
+
+TEST_CASE("train start errors name the problem") {
+    auto start = [](const std::string& body) { return withTrain(R"({"start": )" + body + "}"); };
+    requireLoadError(start(R"({"piece": "zz", "entry": "A", "distance": 0})"),
+                     "unknown piece id 'zz'");
+    requireLoadError(start(R"({"piece": "a", "entry": "Z", "distance": 0})"), "unknown joint 'Z'");
+    requireLoadError(start(R"({"piece": "a", "entry": "C", "distance": 0})"), "unknown joint 'C'");
+    requireLoadError(start(R"({"piece": "sw", "entry": "B", "distance": 0})"), "can't be entered");
+    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": 100.5})"), "distance");
+    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": -1})"), "distance");
+    requireLoadError(start(R"({"piece": "a", "entry": "A"})"), "distance");
+}
+
+TEST_CASE("a rear bogie off the track fails the load") {
+    requireLoadError(
+        withPieces(R"({"id": "a", "type": "S100", "at": [0, 0, 0]})",
+                   R"(, "train": {"start": {"piece": "a", "entry": "A", "distance": 50}})"),
+        "rear bogie");
+}
+
+TEST_CASE("a malformed train object fails") {
+    requireLoadError(withTrain(R"({"speed": 1})"), "train.start");
+    requireLoadError(withTrain(R"({"start": {"piece": "a", "entry": "A", "distance": 0}, "speed": "fast"})"),
+                     "speed");
+}

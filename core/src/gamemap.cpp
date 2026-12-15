@@ -30,9 +30,43 @@ int checkedJoint(const Layout& layout, int piece, const json& letter) {
     return joint;
 }
 
+TrainSetup loadTrain(const json& train, const Layout& layout,
+                     const std::unordered_map<std::string, int>& ids, double bogieSpacing) {
+    if (!train.is_object() || !train.contains("start") || !train["start"].is_object())
+        throw LayoutError("missing 'train.start'");
+    const json& st = train["start"];
+    if (!st.contains("piece") || !st["piece"].is_string() || !st.contains("entry") ||
+        !st["entry"].is_string())
+        throw LayoutError("train.start needs 'piece' and 'entry'");
+    if (!st.contains("distance") || !st["distance"].is_number())
+        throw LayoutError("train.start needs a numeric 'distance'");
+    std::string id = st["piece"].get<std::string>();
+    auto it = ids.find(id);
+    if (it == ids.end()) throw LayoutError("unknown piece id '" + id + "' in train.start");
+    int piece = it->second;
+    int entry = checkedJoint(layout, piece, st["entry"]);
+    double distance = st["distance"].get<double>();
+    TrainSetup setup;
+    if (train.contains("speed")) {
+        if (!train["speed"].is_number()) throw LayoutError("'train.speed' must be a number");
+        setup.speed = train["speed"].get<double>();
+    }
+    std::string where = "'" + id + "' joint '" + st["entry"].get<std::string>() + "'";
+    int exit = layout.typeOf(piece).states.at(layout.pieces()[piece].state).route.at(entry);
+    if (exit == kDeadEnd) throw LayoutError("train.start: piece " + where + " can't be entered");
+    double length = *pathLength(layout, piece, entry, exit);
+    if (distance < 0 || distance > length)
+        throw LayoutError("train.start distance " + std::to_string(distance) + " is outside [0, " +
+                          std::to_string(length) + "]");
+    setup.start = *enterAt(layout, piece, entry, distance);
+    if (!rearBogie(layout, setup.start, bogieSpacing))
+        throw LayoutError("train.start: the rear bogie would be off the track");
+    return setup;
+}
+
 }  // namespace
 
-LoadResult loadGameMap(std::string_view text, const Catalog& catalog) {
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bogieSpacing) {
     LoadResult result;
     try {
         json doc;
@@ -95,7 +129,9 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog) {
         if (doc.contains("connections")) {
             for (const json& c : doc["connections"]) layout.connect(ref(c.at(0)), ref(c.at(1)));
         }
-        result.map = GameMap{size, std::move(layout)};
+        std::optional<TrainSetup> train;
+        if (doc.contains("train")) train = loadTrain(doc["train"], layout, ids, bogieSpacing);
+        result.map = GameMap{size, std::move(layout), train};
     } catch (const std::exception& e) {
         result.map.reset();
         // Messages quote names from the file, which may hold newlines; keep the error one line.
@@ -106,7 +142,8 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog) {
     return result;
 }
 
-LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog) {
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog,
+                           double bogieSpacing) {
     std::ifstream in(path, std::ios::binary);
     std::error_code ec;
     if (!in || std::filesystem::is_directory(path, ec)) {
@@ -116,7 +153,7 @@ LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog) {
     }
     std::stringstream text;
     text << in.rdbuf();
-    return loadGameMap(text.str(), catalog);
+    return loadGameMap(text.str(), catalog, bogieSpacing);
 }
 
 }  // namespace train

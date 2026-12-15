@@ -22,5 +22,5 @@
   "connections": [
     [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]
   ],
-  "train": { "start": { "piece": "start", "entry": "A", "distance": 100 }, "speed": 200 }
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 100 }, "speed": 300 }
 }

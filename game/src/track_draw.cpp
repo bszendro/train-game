@@ -23,6 +23,16 @@ constexpr ImU32 kSleeper = IM_COL32(78, 56, 40, 255);
 constexpr ImU32 kRail = IM_COL32(200, 200, 205, 255);
 constexpr ImU32 kJoiner = IM_COL32(60, 60, 64, 255);
 
+constexpr float kBodyLength = 190.0f;
+constexpr float kBodyWidth = 36.0f;
+constexpr float kOutline = 1.0f;
+constexpr float kCabLength = 40.0f;
+constexpr float kCabWidth = 30.0f;
+constexpr double kCabOffset = 70.0;  // ahead of the body centre
+constexpr ImU32 kBodyColour = IM_COL32(150, 30, 30, 255);
+constexpr ImU32 kOutlineColour = IM_COL32(20, 20, 20, 255);
+constexpr ImU32 kCabColour = IM_COL32(200, 70, 60, 255);
+
 struct View {
     ImDrawList* dl;
     Vec2 centre;
@@ -123,7 +133,7 @@ void forEachPath(const Layout& layout, F&& f) {
 }  // namespace
 
 void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displaySize,
-               float pixelsPerPoint) {
+               float pixelsPerPoint, const train::Locomotive* loco, double bogieSpacing) {
     View v{dl, {mapSize.x * 0.5, mapSize.y * 0.5}, {displaySize.x * 0.5f, displaySize.y * 0.5f},
            1.0f / pixelsPerPoint};
 
@@ -156,5 +166,19 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displa
                 fillRect(v, c, dir, kJoinerAlong, kJoinerAcross, kJoiner);
             }
         }
+    }
+
+    if (loco) {
+        auto rear = train::rearBogie(layout, loco->front, bogieSpacing);
+        if (!rear) return;
+        train::Pose body = train::bodyPose(train::poseAt(layout, *rear).pos,
+                                           train::poseAt(layout, loco->front).pos);
+        Vec2 dir{std::cos(body.heading), std::sin(body.heading)};
+        // The outline is a slightly larger rectangle under the body.
+        fillRect(v, body.pos, dir, kBodyLength + 2 * kOutline, kBodyWidth + 2 * kOutline,
+                 kOutlineColour);
+        fillRect(v, body.pos, dir, kBodyLength, kBodyWidth, kBodyColour);
+        Vec2 cab{body.pos.x + dir.x * kCabOffset, body.pos.y + dir.y * kCabOffset};
+        fillRect(v, cab, dir, kCabLength, kCabWidth, kCabColour);
     }
 }
