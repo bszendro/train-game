@@ -14,6 +14,10 @@ _Avoid_: Table, board, map (alone), level
 The track part of a GameMap: its placed pieces and the connections between their joints.
 _Avoid_: Map, track plan, Gleisplan
 
+**Camera**:
+The player's view onto the GameMap: scrolled, never zoomed.
+_Avoid_: Viewport, view (alone)
+
 ### Track
 
 **Piece type**:

@@ -27,6 +27,8 @@ SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software \
 - `--script`: commands separated by `;`, run in order, timed in frames:
   - `wait N`: let N frames pass.
   - `key K`: press and release a key, using SDL key names (`Return`, `Escape`, …).
+  - `keydown K` / `keyup K`: press or release a key on its own, to hold it over several frames (e.g. `keydown Right; wait 60; keyup Right` pans the camera 1000 pt).
+  - `scroll dx dy`: inject a mouse-wheel / trackpad scroll event (fractional units; 1 unit = 40 pt of panning).
   - `shot file.png [x y w h]`: save the frame (or a region) as PNG, plus the state dump as `file.txt` beside it.
   - `dump file.txt`: save the state dump only.
 
@@ -34,7 +36,7 @@ The game exits with code 0 after the last command. A malformed script exits with
 
 ## 3. Check: state first, pixels second
 
-Read the `.txt` dump for anything that is a fact about state: the current screen, the error message, the locomotive's piece / s / position / heading, speed. Open the PNG only when the question is how something *looks*. Every image stays in your context for the rest of the session. Crop to the region in question with `shot … x y w h` whenever the whole frame isn't needed.
+Read the `.txt` dump for anything that is a fact about state: the current screen, the error message, the camera (`camera_x`, `camera_y`: world mm at the centre of the view), the locomotive's piece / s / position / heading, speed. Open the PNG only when the question is how something *looks*. Every image stays in your context for the rest of the session. Crop to the region in question with `shot … x y w h` whenever the whole frame isn't needed.
 
 ## 4. Record every check in `testing-log/`
 
