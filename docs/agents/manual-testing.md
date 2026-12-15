@@ -26,7 +26,7 @@ SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software \
 - `--fixed-dt <s>`: time step per frame. `--script` sets it to 1/60, so N frames always move the train the same distance.
 - `--script`: commands separated by `;`, run in order, timed in frames:
   - `wait N`: let N frames pass.
-  - `key K`: press and release a key, using SDL key names (`Return`, `Escape`, …).
+  - `key K`: press and release a key, using SDL key names (`Return`, `Escape`, …; `LShift` and `RShift` for the Shift keys, since SDL's names have a space).
   - `keydown K` / `keyup K`: press or release a key on its own, to hold it over several frames (e.g. `keydown Right; wait 60; keyup Right` pans the camera 1000 pt).
   - `scroll dx dy`: inject a mouse-wheel / trackpad scroll event (fractional units; 1 unit = 40 pt of panning).
   - `shot file.png [x y w h]`: save the frame (or a region) as PNG, plus the state dump as `file.txt` beside it.

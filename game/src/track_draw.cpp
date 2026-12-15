@@ -120,8 +120,8 @@ void fillRect(const View& v, Vec2 c, Vec2 dir, float along, float across, ImU32 
     v.dl->AddQuadFilled(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), col);
 }
 
-View makeView(ImDrawList* dl, Vec2 mapSize, ImVec2 displaySize, float pixelsPerPoint) {
-    return {dl, {mapSize.x * 0.5, mapSize.y * 0.5}, {displaySize.x * 0.5f, displaySize.y * 0.5f},
+View makeView(ImDrawList* dl, Vec2 viewCentre, ImVec2 displaySize, float pixelsPerPoint) {
+    return {dl, viewCentre, {displaySize.x * 0.5f, displaySize.y * 0.5f},
             1.0f / pixelsPerPoint};
 }
 
@@ -137,9 +137,9 @@ void forEachPath(const Layout& layout, F&& f) {
 
 }  // namespace
 
-void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displaySize,
+void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
                float pixelsPerPoint) {
-    View v = makeView(dl, mapSize, displaySize, pixelsPerPoint);
+    View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
 
     forEachPath(layout, [&](const WorldPath& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
 
@@ -173,11 +173,11 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displa
     }
 }
 
-void drawLocomotive(ImDrawList* dl, const Layout& layout, Vec2 mapSize, ImVec2 displaySize,
+void drawLocomotive(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
                     float pixelsPerPoint, const train::Locomotive& loco, double bogieSpacing) {
     auto rear = train::rearBogie(layout, loco.front, bogieSpacing);
     if (rear) {
-        View v = makeView(dl, mapSize, displaySize, pixelsPerPoint);
+        View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
         train::Pose body = train::bodyPose(train::poseAt(layout, *rear).pos,
                                            train::poseAt(layout, loco.front).pos);
         Vec2 dir{std::cos(body.heading), std::sin(body.heading)};

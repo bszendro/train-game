@@ -25,6 +25,7 @@ enable_testing()
 
 # Core library: no SDL, no ImGui.
 add_library(train_core STATIC
+  core/src/camera.cpp
   core/src/script.cpp
   core/src/piece_type.cpp
   core/src/layout.cpp
@@ -37,6 +38,7 @@ train_target_warnings(train_core)
 
 # Unit tests: link only train_core + Catch2.
 add_executable(core_tests
+  core/tests/camera_tests.cpp
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp
   core/tests/locomotive_tests.cpp

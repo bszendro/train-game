@@ -16,6 +16,7 @@
 
 #include "track_draw.hpp"
 #include "train/app.hpp"
+#include "train/camera.hpp"
 #include "train/catalog.hpp"
 #include "train/gamemap.hpp"
 #include "train/locomotive.hpp"
@@ -47,6 +48,7 @@ struct State {
     double time = 0.0;
     std::optional<train::GameMap> map;
     std::optional<train::Locomotive> loco;  // set when the game screen opens
+    train::Camera camera;                   // set when the game screen opens
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
 };
@@ -130,6 +132,7 @@ bool writeDump(const std::string& file, const State& s) {
     }
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
+    if (s.screen == Screen::Game && s.map) out << train::describe(s.camera);
     if (s.screen == Screen::Game && s.map && s.loco) {
         out << train::describe(s.map->layout, *s.loco, train::kBogieSpacing);
     }
@@ -164,6 +167,31 @@ bool saveShot(SDL_Renderer* renderer, const train::Shot& shot, const State& s) {
     if (!ok) std::fprintf(stderr, "error: SDL_SavePNG '%s': %s\n", shot.file.c_str(), SDL_GetError());
     SDL_DestroySurface(surface);
     return ok && writeDump(withTxtExtension(shot.file), s);
+}
+
+// Held pan keys (arrows and WASD) and Shift, from key events so scripted keydown/keyup work too.
+struct Input {
+    train::PanKeys pan;
+    bool shift = false;
+};
+
+void trackKey(Input& in, SDL_Keycode key, bool down) {
+    switch (key) {
+        case SDLK_LEFT: case SDLK_A: in.pan.left = down; break;
+        case SDLK_RIGHT: case SDLK_D: in.pan.right = down; break;
+        case SDLK_UP: case SDLK_W: in.pan.up = down; break;
+        case SDLK_DOWN: case SDLK_S: in.pan.down = down; break;
+        case SDLK_LSHIFT: case SDLK_RSHIFT: in.shift = down; break;
+        default: break;
+    }
+}
+
+// SDL key names, plus one-word names for the Shift keys (SDL's "Left Shift" has a space, which a
+// script can't hold).
+SDL_Keycode keyFromName(const std::string& name) {
+    if (name == "LShift") return SDLK_LSHIFT;
+    if (name == "RShift") return SDLK_RSHIFT;
+    return SDL_GetKeyFromName(name.c_str());
 }
 
 SDL_WindowID g_windowId = 0;  // injected key events must name our window, or ImGui drops them
@@ -224,6 +252,11 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
             state.loco.reset();  // Start always puts the locomotive back at its start
             if (state.map->train)
                 state.loco = train::Locomotive{state.map->train->start, state.map->train->speed};
+            // The view starts on the front bogie's start point (or the GameMap's middle).
+            train::Vec2 target{state.map->size.x * 0.5, state.map->size.y * 0.5};
+            if (state.loco) target = train::poseAt(state.map->layout, state.loco->front).pos;
+            const ImVec2 d = ImGui::GetIO().DisplaySize;
+            state.camera = train::makeCamera(target, state.map->size, {d.x, d.y});
         }
         ImGui::SetCursorPosX(indent);
         if (ImGui::Button("Quit", size)) running = false;
@@ -280,12 +313,12 @@ public:
                     return true;
                 }
             } else if (const auto* k = std::get_if<train::Key>(&c)) {
-                pushKey(SDL_GetKeyFromName(k->name.c_str()), true);
-                pushKey(SDL_GetKeyFromName(k->name.c_str()), false);
+                pushKey(keyFromName(k->name), true);
+                pushKey(keyFromName(k->name), false);
             } else if (const auto* kd = std::get_if<train::KeyDown>(&c)) {
-                pushKey(SDL_GetKeyFromName(kd->name.c_str()), true);
+                pushKey(keyFromName(kd->name), true);
             } else if (const auto* ku = std::get_if<train::KeyUp>(&c)) {
-                pushKey(SDL_GetKeyFromName(ku->name.c_str()), false);
+                pushKey(keyFromName(ku->name), false);
             } else if (const auto* sc = std::get_if<train::Scroll>(&c)) {
                 SDL_Event e{};
                 e.type = SDL_EVENT_MOUSE_WHEEL;
@@ -310,7 +343,7 @@ private:
 // Key names are the game's business, so they are checked here, before any window opens.
 bool checkKeyNames(const std::vector<train::Command>& commands) {
     auto check = [](const std::string& name) {
-        if (SDL_GetKeyFromName(name.c_str()) != SDLK_UNKNOWN) return true;
+        if (keyFromName(name) != SDLK_UNKNOWN) return true;
         std::fprintf(stderr, "error: unknown key name '%s'\n", name.c_str());
         return false;
     };
@@ -374,17 +407,34 @@ int main(int argc, char** argv) {
     State state;
     int exitCode = 0;
     bool running = true;
+    Input input;
+    const train::CameraSettings cameraSettings;  // 1000 pt/s keys, 40 pt per wheel unit
     Uint64 last = SDL_GetTicksNS();
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             ImGui_ImplSDL3_ProcessEvent(&event);
             if (event.type == SDL_EVENT_QUIT) running = false;
+            if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP)
+                trackKey(input, event.key.key, event.key.down);
+            if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) input = Input{};
+            if (state.screen == Screen::Game && state.map) {
+                const ImVec2 d = io.DisplaySize;
+                const train::Vec2 view{d.x, d.y};
+                if (event.type == SDL_EVENT_MOUSE_WHEEL)
+                    train::panByWheel(state.camera, event.wheel.x, event.wheel.y, input.shift,
+                                      cameraSettings, state.map->size, view);
+            }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
                 !event.key.repeat && state.screen == Screen::Game) {
                 state.screen = Screen::Menu;
                 focusStart = true;
             }
+        }
+        if (state.screen == Screen::Game && state.map) {
+            // On resize the same world point stays at the centre, then clamps again.
+            const ImVec2 d = io.DisplaySize;
+            train::resizeView(state.camera, state.map->size, {d.x, d.y});
         }
         SDL_SetRenderDrawColor(renderer, train::kFeltGreen.r, train::kFeltGreen.g,
                                train::kFeltGreen.b, 255);
@@ -399,9 +449,9 @@ int main(int argc, char** argv) {
         if (state.screen == Screen::Game && state.map) {
             ImDrawList* bg = ImGui::GetBackgroundDrawList();
             float density = SDL_GetWindowPixelDensity(window);
-            drawTrack(bg, state.map->layout, state.map->size, io.DisplaySize, density);
+            drawTrack(bg, state.map->layout, state.camera.centre, io.DisplaySize, density);
             if (state.loco)
-                drawLocomotive(bg, state.map->layout, state.map->size, io.DisplaySize, density,
+                drawLocomotive(bg, state.map->layout, state.camera.centre, io.DisplaySize, density,
                                *state.loco, train::kBogieSpacing);
         }
         ImGui::Render();
@@ -423,6 +473,11 @@ int main(int argc, char** argv) {
                         ? opts.fixedDt
                         : std::min(static_cast<double>(now - last) * 1e-9, train::kMaxDt);
         last = now;
+        if (state.screen == Screen::Game && state.map) {
+            const ImVec2 d = io.DisplaySize;
+            train::panByKeys(state.camera, input.pan, dt, cameraSettings, state.map->size,
+                             {d.x, d.y});
+        }
         if (state.screen == Screen::Game && state.map && state.loco)
             train::step(state.map->layout, *state.loco, dt, train::kBogieSpacing);
         state.time += dt;

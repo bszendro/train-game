@@ -1,0 +1,26 @@
+// The r1-oval on a 4000 x 2000 GameMap, to scroll without hitting an edge. Minimal closed R1 oval: two 6101 straights per side, five 6120 curves per end.
+// Lengths in mm, angles in degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [4000, 2000],
+  "pieces": [
+    {"id": "start", "type": "6101", "at": [500, 93.5, 0]},
+    {"type": "6101"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120", "id": "last"}
+  ],
+  "connections": [
+    [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]
+  ],
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 100 }, "speed": 300 }
+}
