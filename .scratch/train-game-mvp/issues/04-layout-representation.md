@@ -36,3 +36,5 @@ Resolved 2026-12-12 (grilling). Main input: the user's own notes, archived at [u
 **Bogie position** (detail for [Train movement model](06-train-movement-model.md)): (placed piece, entry joint, distance travelled along the path); the path is selected by entry joint + the piece's current state.
 
 **Amended 2026-12-13** by [Train movement model](06-train-movement-model.md): path geometry moves out of the states (piece type = joints, `paths: (entry, exit) → geometry`, per state `route: entry → exit | null`, where `null` means "cannot be entered here"), and the bogie position becomes (placed piece, entry joint, exit joint, s).
+
+**Amended 2026-12-15** by [Train movement model](06-train-movement-model.md): the MVP locomotive has **two bogies** 100 mm apart, the box centred between them; the single-bogie scope cut above is withdrawn (wagons stay out of the MVP).

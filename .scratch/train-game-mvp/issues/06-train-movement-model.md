@@ -57,3 +57,9 @@ PieceType
 **Time:** variable timestep: each frame the front bogie moves `speed × dt`, dt = real elapsed time clamped to **0.1 s** (no long jump after a stall). Exact reproducibility is not a requirement; [Agent verification environment](07-agent-verification-environment.md) may add a command-line fixed-dt override for screenshots.
 
 **Drawing pose:** a bogie's point is the path's point at t = s / length; its heading is the path's tangent in the **locomotive's facing direction** (not the direction of travel when backing). The MVP box is centred on the bogie and rotated to that heading; its size and colour belong to track rendering.
+
+**Amended 2026-12-15** (user decision while working [Track and locomotive rendering](09-track-rendering.md), to fix the single-bogie box overhanging curves): the MVP locomotive has **two bogies**.
+- **Rear bogie:** the front bogie walked back by the locomotive's bogie spacing, **100 mm** (from [Fleischmann Profi H0 track geometry](03-profi-track-geometry.md)), recomputed every frame with the backward walk above. The spacing is a constant in code; deriving offsets from vehicle data for wagons and couplings stays deferred to the wagon effort.
+- **Off the track / start:** unchanged rules, now with two bogies to check ("any bogie").
+- **Drawing pose (replaces "centred on the bogie"):** the box is centred on the midpoint of the two bogie points and rotated along the chord rear → front (which is the locomotive's facing direction). On R1 the body's middle then sits ≈3.5 mm inside the centreline and its ends ≈9 mm outside, like a real locomotive.
+- **References to "the locomotive's position"** (camera start, state dump's piece / entry / exit / s / x / y / heading) mean the **front bogie**; the dump also gets the rear bogie's world x / y. Precision isn't needed there.

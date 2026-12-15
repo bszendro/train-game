@@ -32,3 +32,5 @@ Resolved 2026-12-15 (grilling).
 **Test script and dump** (added to [`docs/agents/manual-testing.md`](../../../docs/agents/manual-testing.md)): `keydown K` / `keyup K` to hold keys over frames; `scroll dx dy` injects a wheel event. The state dump's camera position is `camera_x` / `camera_y`: world mm at the view centre.
 
 **Glossary:** added **Camera**. No ADR: nothing here is hard to reverse.
+
+**Amended 2026-12-15:** the locomotive now has two bogies ([Train movement model](06-train-movement-model.md)); the start point is the **front** bogie's world position (the one `train.start` names), not the box centre.

@@ -4,7 +4,7 @@ Label: wayfinder:map
 
 ## Destination
 
-A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/macOS) game with a Start/Quit menu, a scrollable top-down GameMap showing a hand-edited layout of straight and curved pieces, and a train (for the MVP a single locomotive, drawn as a box on one bogie) running laps on it; Esc returns to the menu. Every decision needed to build it is locked: tech stack, piece catalog geometry, layout representation and file format, train movement model.
+A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/macOS) game with a Start/Quit menu, a scrollable top-down GameMap showing a hand-edited layout of straight and curved pieces, and a train (for the MVP a single locomotive, drawn as a box on two bogies) running laps on it; Esc returns to the menu. Every decision needed to build it is locked: tech stack, piece catalog geometry, layout representation and file format, train movement model.
 
 ## Notes
 
@@ -19,7 +19,7 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
   - Procedural rendering (rails as lines, sleepers as ticks, the locomotive as a box), no sprites.
   - Train starts automatically at a fixed speed; player can only scroll. No zoom in the first version (withdrawn 2026-12-14).
   - On Start, one fixed layout file is loaded. Invalid file → ImGui modal error popup the player can only close, back to the menu.
-  - ~~Each vehicle is placed by two bogies~~ superseded by [Layout representation model](issues/04-layout-representation.md): MVP draws only the locomotive on one bogie; the model allows 1–2 bogies per vehicle.
+  - The MVP draws only the locomotive, on **two bogies** 100 mm apart (restored 2026-12-15 after the one-bogie box overhung curves; see [Train movement model](issues/06-train-movement-model.md)); the model allows 1–2 bogies per vehicle.
 
 ## Decisions so far
 
@@ -28,11 +28,12 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
 - [Tech stack options for a small native 2D game](issues/01-tech-stack-options.md): front-runner C++ + raylib 6.2 (+ rlImGui/raygui); close second C++ + SDL3 + Dear ImGui (ImDrawList world rendering, smoother AA); Godot 4.7 if an engine is acceptable. Open point: is raylib's MSAA-only AA good enough for thin sleepers when zoomed out.
 - [Fleischmann Profi H0 track geometry](issues/03-profi-track-geometry.md): gauge 16.5 mm, track spacing 63.5 mm; curves R1 356.5 / R2 420 mm in 36°/18° pieces; 6101 = 200 mm; switches 18° branch R 647 mm. The plan's outer loop as drawn is ~13 mm short of closing (rail-joint play absorbs it); an all-R2 variant closes exactly. Default stock: locomotive 190 mm / bogie points 100 mm, wagon 105 / 46 mm.
 - [Choose the tech stack](issues/02-choose-tech-stack.md): C++20, CMake + FetchContent, SDL3 + Dear ImGui (`SDL_Renderer` backend, world drawn via `ImDrawList`), no engine; core library separate from the game executable. Host macOS, agent in Linux Docker.
-- [Layout representation model](issues/04-layout-representation.md): hybrid — placed pieces store absolute pose **and** joint connections; no gap checks (bogies jump); arcs as centre/radius/start/sweep; y-up mm, radians CCW; GameMap size bounds the camera only. MVP scope cut to the locomotive alone on one bogie. ADR 0002.
+- [Layout representation model](issues/04-layout-representation.md): hybrid — placed pieces store absolute pose **and** joint connections; no gap checks (bogies jump); arcs as centre/radius/start/sweep; y-up mm, radians CCW; GameMap size bounds the camera only. MVP scope cut to the locomotive alone (two bogies since 2026-12-15). ADR 0002.
 - [Layout file format](issues/05-layout-file-format.md): JSON with comments, mm + degrees; pieces placed by `at` or `attach` (defaults: my joint A → previous piece's first free joint), optional ids, structured `{piece, joint}` refs, `connections` to close loops, temporary `train.speed`; catalog built into code, curved pieces turn left A→B.
-- [Train movement model](issues/06-train-movement-model.md): piece type = joints + `paths` keyed (entry, exit) + per-state `route: entry → exit | null` (null = can't enter); bogie position (piece, entry, exit, s), state read only on entering; signed walk over any number of pieces, backwards direct; off track = unconnected joint or null route → revert + stop; signed speed (300 mm/s in examples); variable dt clamped 0.1 s; `double` throughout.
+- [Train movement model](issues/06-train-movement-model.md): piece type = joints + `paths` keyed (entry, exit) + per-state `route: entry → exit | null` (null = can't enter); bogie position (piece, entry, exit, s), state read only on entering; signed walk over any number of pieces, backwards direct; off track = unconnected joint or null route → revert + stop; signed speed (300 mm/s in examples); variable dt clamped 0.1 s; `double` throughout. Amended 2026-12-15: MVP locomotive on two bogies 100 mm apart, box centred between them.
 - [Agent verification environment](issues/07-agent-verification-environment.md): SDL `offscreen` driver + software renderer, no X; CMake 4.5.1 / Ninja 1.13.2 in the image, SDL 3.4.22 / ImGui 1.93.1 via FetchContent; `headless` preset (`SDL_UNIX_CONSOLE_BUILD=ON`); flags `--gamemap`, `--window`, `--fixed-dt`, `--script` (wait / key / shot+dump / dump, exit 2 on bad script); append-only `testing-log/` records. Rules in `docs/agents/manual-testing.md`. No zoom in v1.
 - [Camera controls](issues/08-camera-controls.md): 1 mm = 1 pt, high pixel density on; arrow keys/WASD at 1000 pt/s (diagonal normalised) + wheel/trackpad at 40 pt/unit (Shift = horizontal); view starts centred on the locomotive, clamped to the GameMap (centred on axes smaller than the window); resizable window keeps its centre; script gains `keydown`/`keyup`/`scroll`.
+- [Track and locomotive rendering](issues/09-track-rendering.md): style A "Model" from the prototype, as is: felt-green background, 40 mm ballast, 30×3 mm sleepers at ~7.5 mm evenly spaced per piece, 1 mm rails at ±8.25 mm, rail joiners at joints, arcs tessellated by ImGui max error 0.3 px; locomotive 190×36 mm dark red box with a lighter cab, centred between its two bogies. No debug overlay.
 
 ## Not yet specified
 
@@ -44,4 +45,5 @@ A handoff-ready spec for the MVP slice: a native cross-platform (Windows/Linux/m
 - Switch behaviour (routing, toggling), buffer stops, sidings: format is switch-ready, behaviour is a later effort.
 - Wagons in the MVP (the model allows them; not drawn or simulated yet), gap checks/gap-filling pieces.
 - A layout editor, layout picker, multiple trains, throttle/reversing, scenery beyond track, sprite art.
+- Graphics refinement (probably vector images replacing procedural drawing): a later effort; the MVP keeps the procedural style from [Track and locomotive rendering](issues/09-track-rendering.md).
 - A web/JS prototype.

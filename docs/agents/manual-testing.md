@@ -36,7 +36,7 @@ The game exits with code 0 after the last command. A malformed script exits with
 
 ## 3. Check: state first, pixels second
 
-Read the `.txt` dump for anything that is a fact about state: the current screen, the error message, the camera (`camera_x`, `camera_y`: world mm at the centre of the view), the locomotive's piece / s / position / heading, speed. Open the PNG only when the question is how something *looks*. Every image stays in your context for the rest of the session. Crop to the region in question with `shot … x y w h` whenever the whole frame isn't needed.
+Read the `.txt` dump for anything that is a fact about state: the current screen, the error message, the camera (`camera_x`, `camera_y`: world mm at the centre of the view), the locomotive's front bogie piece / s / position / heading and its rear bogie position, speed. Open the PNG only when the question is how something *looks*. Every image stays in your context for the rest of the session. Crop to the region in question with `shot … x y w h` whenever the whole frame isn't needed.
 
 ## 4. Record every check in `testing-log/`
 
