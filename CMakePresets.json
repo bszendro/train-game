@@ -1,0 +1,25 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base", "hidden": true, "generator": "Ninja",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "headless", "inherits": "base", "binaryDir": "${sourceDir}/build/headless",
+      "cacheVariables": { "SDL_UNIX_CONSOLE_BUILD": "ON", "TRAIN_WARNINGS_AS_ERRORS": "ON" }
+    },
+    {
+      "name": "default", "inherits": "base", "binaryDir": "${sourceDir}/build/default"
+    }
+  ],
+  "buildPresets": [
+    { "name": "headless", "configurePreset": "headless" },
+    { "name": "default", "configurePreset": "default" }
+  ],
+  "testPresets": [
+    { "name": "headless", "configurePreset": "headless", "output": { "outputOnFailure": true } },
+    { "name": "default", "configurePreset": "default", "output": { "outputOnFailure": true } }
+  ]
+}

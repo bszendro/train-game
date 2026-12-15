@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.28)
+project(ModelTrain LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(TRAIN_WARNINGS_AS_ERRORS "Treat warnings in our own targets as errors" OFF)
+
+include(cmake/Dependencies.cmake)
+
+# Warning flags and warnings-as-errors for our three targets only.
+function(train_target_warnings target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+  endif()
+  if(TRAIN_WARNINGS_AS_ERRORS)
+    set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+  endif()
+endfunction()
+
+enable_testing()
+
+# Core library: no SDL, no ImGui.
+add_library(train_core STATIC
+  core/src/script.cpp)
+target_include_directories(train_core PUBLIC core/include)
+train_target_warnings(train_core)
+
+# Unit tests: link only train_core + Catch2.
+add_executable(core_tests
+  core/tests/script_tests.cpp
+  core/tests/tolerance_tests.cpp)
+target_link_libraries(core_tests PRIVATE train_core Catch2::Catch2WithMain)
+target_include_directories(core_tests PRIVATE core/tests)
+train_target_warnings(core_tests)
+include(Catch)
+catch_discover_tests(core_tests)
+
+# The game.
+add_executable(model_train game/src/main.cpp)
+target_link_libraries(model_train PRIVATE train_core SDL3::SDL3 imgui)
+train_target_warnings(model_train)
+add_custom_command(TARGET model_train POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+          ${CMAKE_SOURCE_DIR}/gamemaps $<TARGET_FILE_DIR:model_train>/gamemaps)
