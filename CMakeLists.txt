@@ -55,6 +55,8 @@ catch_discover_tests(core_tests)
 add_executable(model_train game/src/main.cpp game/src/track_draw.cpp)
 target_link_libraries(model_train PRIVATE train_core SDL3::SDL3 imgui)
 train_target_warnings(model_train)
-add_custom_command(TARGET model_train POST_BUILD
+# A separate target, so an edited GameMap is copied even when the executable is up to date.
+add_custom_target(copy_gamemaps ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_SOURCE_DIR}/gamemaps $<TARGET_FILE_DIR:model_train>/gamemaps)
+add_dependencies(model_train copy_gamemaps)

@@ -24,12 +24,11 @@ The first configure downloads SDL, Dear ImGui, nlohmann/json and Catch2 (needs n
 
 ## One-minute smoke checklist
 
-Items marked (not yet) do not work yet.
-
-- [ ] A resizable "Model Train" window opens centred, felt green, about 1280x800 pt. Closing it quits.
-- [ ] The menu appears (not yet)
-- [ ] Start shows the layout with the train moving (not yet)
-- [ ] Scrolling works with arrows, WASD and the trackpad (not yet)
-- [ ] Esc returns to the menu (not yet)
-- [ ] `--gamemap gamemaps/test/broken-....json` shows the error popup (not yet)
-- [ ] Quit and Cmd+Q exit (not yet; closing the window works)
+- [ ] A resizable "Model Train" window opens centred, felt green, about 1280x800 pt.
+- [ ] The menu shows the title with Start and Quit (Up/Down and Return, or the mouse).
+- [ ] Start shows the outer loop of the Gleisplan (a wide oval, 2880 x 950 mm) with the red locomotive running laps at a steady speed, round the curves too.
+- [ ] Scrolling works: arrow keys and WASD, and the trackpad (two-finger scroll; Shift plus wheel scrolls sideways). The view stops at the edges of the layout, and you can reach all four sides of the loop.
+- [ ] Esc returns to the menu; Esc on the menu does nothing.
+- [ ] `build/default/model_train --gamemap gamemaps/test/broken-json.json`, then Start, shows the "Can't load GameMap" popup; OK returns to the menu.
+- [ ] Quit and Cmd+Q exit, and so does closing the window.
+- [ ] Any compiler warning during the build: tell the next build session.

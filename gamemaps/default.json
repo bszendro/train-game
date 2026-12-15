@@ -1,23 +1,42 @@
-// Minimal closed R1 oval: two 6101 straights per side, five 6120 curves per end.
-// Lengths in mm, angles in degrees (CCW, y up).
+// Outer loop of Gleisplan.jpg without switches (all-R2 variant): 2000 mm straights
+// (10 x 6101) top and bottom, each end 6125, 6125, 6127, 6127, 6125, 6125 (180 degrees).
+// Centreline 2840 x 840 mm. Lengths in mm, angles in degrees (CCW, y up).
 {
   "format": 1,
-  "size": [1400, 900],
+  "size": [2880, 950],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [500, 93.5, 0]},
-    {"type": "6101"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
+    {"id": "start", "type": "6101", "at": [460, 55, 0]},
     {"type": "6101"},
     {"type": "6101"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120", "id": "last"}
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6125"},
+    {"type": "6125"},
+    {"type": "6127"},
+    {"type": "6127"},
+    {"type": "6125"},
+    {"type": "6125"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6125"},
+    {"type": "6125"},
+    {"type": "6127"},
+    {"type": "6127"},
+    {"type": "6125"},
+    {"type": "6125", "id": "last"}
   ],
   "connections": [
     [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]
