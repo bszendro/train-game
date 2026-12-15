@@ -10,8 +10,9 @@
 namespace train {
 
 struct Wait { int frames; };
+struct Key { std::string name; };
 
-using Command = std::variant<Wait>;
+using Command = std::variant<Wait, Key>;
 
 struct ParseResult {
     std::vector<Command> commands;
