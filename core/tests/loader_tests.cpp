@@ -6,6 +6,7 @@
 
 #include "test_catalog.hpp"
 #include "tolerance.hpp"
+#include "train/drive_box.hpp"
 #include "train/gamemap.hpp"
 
 using namespace train;
@@ -252,4 +253,60 @@ TEST_CASE("a state that isn't an integer fails, naming the piece") {
                      "state 1.5 of piece 'x' (SW) is not an integer");
     requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "SW", "state": true})"),
                      "state true of piece 1 (SW) is not an integer");
+}
+
+TEST_CASE("a buffer stop loads and connects, and the train can't start on it") {
+    const std::string pieces = R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"id": "stop", "type": "BS"})";
+    LoadResult r = loadGameMap(withPieces(pieces), testCatalog());
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[0].connections[1] == JointRef{1, 0});
+    requireNear(r.map->layout.jointPose({1, 0}).pos, {100, 0});
+    requireLoadError(
+        withPieces(pieces,
+                   R"(, "train": {"start": {"piece": "stop", "entry": "A", "distance": 0}})"),
+        "can't be entered");
+}
+
+// TS's box is at (50, -30) with the track to its left; TSm's at (50, 30), the track to its right.
+TEST_CASE("flipDriveBox mirrors the drive box to the other side of the track") {
+    LoadResult r = loadGameMap(
+        withPieces(R"({"type": "TS", "at": [100, 200, 90], "flipDriveBox": true},
+                      {"type": "TSm", "at": [500, 200, 0], "flipDriveBox": true},
+                      {"type": "TS", "at": [700, 200, 0], "flipDriveBox": false})"),
+        testCatalog());
+    REQUIRE(r.ok());
+    const Layout& l = r.map->layout;
+    // local (50, 30), turned 90 degrees
+    requireNear(driveBoxPose(l, DriveBoxRef{0})->centre, {70, 250});
+    requireNear(driveBoxPose(l, DriveBoxRef{0})->towardTrack, {1, 0});
+    requireSameAngle(driveBoxPose(l, DriveBoxRef{0})->angle, pi / 2);
+    requireNear(*driveKnob(l, DriveBoxRef{0}), {70 + kDriveKnobOffset, 250});  // still toward the track
+    requireNear(driveBoxPose(l, DriveBoxRef{1})->centre, {550, 170});
+    requireNear(driveBoxPose(l, DriveBoxRef{1})->towardTrack, {0, 1});
+    requireNear(driveBoxPose(l, DriveBoxRef{2})->centre, {750, 170});  // false: not mirrored
+    REQUIRE(driveBoxAt(l, {70, 250}, 0) == DriveBoxRef{0});
+    REQUIRE_FALSE(driveBoxAt(l, {130, 250}, 0));
+}
+
+TEST_CASE("a flipDriveBox that isn't a boolean fails, naming the piece") {
+    requireLoadError(
+        withPieces(R"({"id": "x", "type": "TS", "at": [0, 0, 0], "flipDriveBox": "yes"})"),
+        R"(flipDriveBox "yes" of piece 'x' (TS) is not true or false)");
+    requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]},
+                                   {"type": "TS", "flipDriveBox": 1})"),
+                     "flipDriveBox 1 of piece 1 (TS) is not true or false");
+}
+
+// TW's boxes are at (50, 30) and (50, -30), each 30 from the straight.
+TEST_CASE("flipDriveBox mirrors both boxes of a switch with two") {
+    LoadResult r = loadGameMap(
+        withPieces(R"({"type": "TW", "at": [100, 200, 0], "flipDriveBox": true})"), testCatalog());
+    REQUIRE(r.ok());
+    const Layout& l = r.map->layout;
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 0})->centre, {150, 170});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 0})->towardTrack, {0, 1});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 1})->centre, {150, 230});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 1})->towardTrack, {0, -1});
+    REQUIRE(driveBoxAt(l, {150, 170}, 0) == DriveBoxRef{0, 0});  // the left box, now below
 }

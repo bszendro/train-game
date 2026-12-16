@@ -2,7 +2,6 @@
 // Piece types: joints (stored, not derived), paths keyed (entry, exit), per-state routes.
 // World units mm, y up, angles in radians CCW. Piece-local frame: joint A at the origin.
 #include <map>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -58,14 +57,21 @@ struct Path {
 
 struct State {
     std::vector<int> route;  // per entry joint: exit joint, or kDeadEnd
+    // What the dump calls this state, on a switch whose states aren't named by a branch from the
+    // root. Empty = the branch's joint letter.
+    std::string name{};
 };
 
-// Where a switch's drive box sits in the piece's local frame: its centre, the direction of its
-// long side, and which side of that direction the track is on (+1 left, -1 right).
+// A switch's drive box in the piece's local frame: its centre, the direction of its
+// long side, which side of that direction the track is on (+1 left, -1 right) and how far from
+// the centre the track's centreline is, which is what mirroring the box across the track takes.
+// A click on it throws the switch to the state it selects, or back to 0 if that state is set.
 struct DriveBox {
     Vec2 centre;
     double angle = 0;  // radians
     double trackSide = 1;
+    double trackDistance = 0;  // mm
+    int selects = 1;           // a state other than 0
 };
 
 struct PieceType {
@@ -73,7 +79,10 @@ struct PieceType {
     std::vector<Joint> joints;
     std::map<std::pair<int, int>, Path> paths;  // (entry, exit); reverses are always present
     std::vector<State> states;
-    std::optional<DriveBox> driveBox;  // switches only
+    std::vector<DriveBox> driveBoxes;  // switches only
+    // Look of a piece with no path (a buffer stop): mm of track drawn from joint A into the
+    // piece, ending in a bumper beam. 0 = none.
+    double stubLength = 0;
 
     // Adds the path and its reverse.
     void addPath(int entry, int exit, const Path& path);

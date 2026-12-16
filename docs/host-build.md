@@ -26,8 +26,10 @@ The first configure downloads SDL, Dear ImGui, nlohmann/json and Catch2 (needs n
 
 - [ ] A resizable "Model Train" window opens centred, felt green, about 1280x800 pt.
 - [ ] The menu shows the title with Start and Quit (Up/Down and Return, or the mouse).
-- [ ] Start shows the default layout (two loops joined by a crossover at each end, 2950 x 959 mm) with the red locomotive running clockwise on the outer loop at a steady speed, round the curves too. The small break in the outer loop's track at the bottom left is expected.
+- [ ] Start shows the default layout (the whole of `Gleisplan.jpg`: two loops joined by a crossover at each end, with the station and siding tracks on the bottom side, 2950 x 1046 mm) with the red locomotive running clockwise on the outer loop at a steady speed, round the curves too. It opens on the top left; scroll down to see the sidings. Small jumps in the track at both ends of the outer loop's bottom straight and at the double slip are expected.
 - [ ] Click the right outer drive box (grey box beside the outer switch at the right end): its knob moves and, on reaching that end, the train changes to the inner loop. To bring it back, click the left inner drive box.
+- [ ] With the train on the inner loop (or on its way there), click the upper of the two boxes beside the three-way switch (bottom right): the train takes the siding above the inner loop and comes back to it through the two switches at the bottom left. A click on the lower box selects the other branch, towards the double slip; the same box again goes back to straight.
+- [ ] The boxes of the other bottom switches click too, and their knobs move: the two switches at the bottom left, the switch on the diagonal above them, the switch on the lowest row and the double slip. The train only reaches the two dead-end sidings running anticlockwise, which this build has no way to do.
 - [ ] A click on a drive box while the train is on that switch does nothing.
 - [ ] Scrolling works: arrow keys and WASD, and the trackpad (two-finger scroll; Shift plus wheel scrolls sideways). The view stops at the edges of the layout, and you can reach all four sides of the loops.
 - [ ] Resizing the window keeps the same spot at the centre of the view, and the view stays inside the layout.

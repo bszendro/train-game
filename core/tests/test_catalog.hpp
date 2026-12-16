@@ -1,5 +1,5 @@
 #pragma once
-// The shared test catalog: S100, C90, LC (line then arc) and the fake switches SW, TS and TSm. Round numbers, written by hand.
+// The shared test catalog: S100, C90, LC (line then arc) the fake switches SW, TS, TSm and TW, and the buffer stop BS. Round numbers, written by hand.
 #include <numbers>
 
 #include "train/piece_type.hpp"
@@ -55,7 +55,7 @@ inline PieceType makeTS() {
     PieceType t = makeSW();
     t.id = "TS";
     t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
-    t.driveBox = DriveBox{{50, -30}, 0, 1};
+    t.driveBoxes = {DriveBox{{50, -30}, 0, 1, 30}};
     return t;
 }
 
@@ -63,13 +63,37 @@ inline PieceType makeTS() {
 inline PieceType makeTSm() {
     PieceType t = makeTS();
     t.id = "TSm";
-    t.driveBox = DriveBox{{50, 30}, 0, -1};
+    t.driveBoxes = {DriveBox{{50, 30}, 0, -1, 30}};
+    return t;
+}
+
+// Fake three-way switch: state 0 routes A -> B, 1 A -> C (left), 2 A -> D (right). One drive box
+// per side, the left one selecting state 1 and the right one state 2.
+inline PieceType makeTW() {
+    constexpr double pi = std::numbers::pi;
+    PieceType t;
+    t.id = "TW";
+    t.joints = {{{0, 0}, pi}, {{100, 0}, 0}, {{100, 50}, 0}, {{100, -50}, 0}};
+    t.addPath(0, 1, Path::line({0, 0}, {100, 0}));
+    t.addPath(0, 2, Path::line({0, 0}, {100, 50}));
+    t.addPath(0, 3, Path::line({0, 0}, {100, -50}));
+    t.states = {State{{1, 0, 0, 0}}, State{{2, 0, 0, 0}}, State{{3, 0, 0, 0}}};
+    t.driveBoxes = {DriveBox{{50, 30}, 0, -1, 30, 1}, DriveBox{{50, -30}, 0, 1, 30, 2}};
+    return t;
+}
+
+// Fake buffer stop: one joint, no path, so it can't be entered.
+inline PieceType makeBS() {
+    PieceType t;
+    t.id = "BS";
+    t.joints = {{{0, 0}, std::numbers::pi}};
+    t.states = {State{{kDeadEnd}}};
     return t;
 }
 
 inline Catalog testCatalog() {
     Catalog c;
-    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm()}) c[t.id] = t;
+    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm(), makeTW(), makeBS()}) c[t.id] = t;
     return c;
 }
 

@@ -70,7 +70,7 @@ Joint A is always index 0 at the origin with outward angle 180°. Lengths are in
 
 - **Joints:** A (0, 0, 180°) and B (200, 0, 0°) end the straight. C is the diagonal's south-west end, at (100 − 105 cos 18°, −105 sin 18°) = (0.139, −32.447), with outward angle 198°. D is its north-east end, at (199.861, 32.447), with outward angle 18°.
 - **Crossing paths:** A→B is a 200 mm line. C→D is a 210 mm line through the centre (100, 0).
-- **Slip paths:** A→D is an arc tangent to +x at A, of radius ≈ 631, sweeping 18°, followed by a straight of ≈ 5.2 mm along 18° to D. Solve R and L exactly from the arc+line closing on D. C→B is the point reflection of A→D about the centre (100, 0): a straight of ≈ 5.2 mm, then the arc ending tangent to +x at B.
+- **Slip paths:** A→D is an arc tangent to +x at A, of radius ≈ 631, sweeping 18°, followed by a straight of 5.0 mm along 18° to D (corrected after implementation; estimated as 5.2). Solve R and L exactly from the arc+line closing on D. C→B is the point reflection of A→D about the centre (100, 0): a straight of 5.0 mm, then the arc ending tangent to +x at B.
 - **States:**
   - 0 = crossing: A↔B, C↔D.
   - 1 = branch-off: A↔D, C↔B.
@@ -91,7 +91,7 @@ Joint A is always index 0 at the origin with outward angle 180°. Lengths are in
   - The left box (C side) shows and selects the left route; the right box (D side) the right route.
   - Clicking a side's box throws to that side's state, or back to 0 (straight) if that state is already set. Clicking the left box in state 2 goes straight to state 1. "Both thrown" can't exist.
   - Each knob is away from the track when its side's state is set, toward it otherwise.
-- **6164:** one box at the middle (x = 100), on the side of D (+y), about 37 mm from the centreline. Each click flips crossing ↔ branch-off; the knob is toward the track in crossing, away in branch-off.
+- **6164:** one box at the middle (x = 100), on the side of D (+y), 40 mm from the centreline (corrected after implementation; 37 overlapped the slip path's ballast). Each click flips crossing ↔ branch-off; the knob is toward the track in crossing, away in branch-off.
 - **Click semantics move into the piece type:** a piece type can have **several drive boxes**, and each box says what a click on it does to the state. Today's single optional box and its B↔C flip become the 2-state case.
 - **`"flipDriveBox": true`** on a placed piece (optional, default false) mirrors its drive box(es) to the other side of the track. Use it where two boxes would collide. In the default GameMap, row c's 6170 needs it: unflipped, its box lands on the same spot as row d's 6171 box. An unknown or non-boolean value is a load error.
 
@@ -111,8 +111,8 @@ Joint A is always index 0 at the origin with outward angle 180°. Lengths are in
   | Connection | Jump (computed) |
   |---|---|
   | 6157 C ↔ 6164 D | ≈ (0.21, 8.41) mm |
-  | row e 6170 C ↔ 6164 C | ≈ (0.61, 0.78) mm, about 1.0 |
-  | row b 6138 ↔ 6157 D | ≈ 0.4 mm |
+  | row e 6170 C ↔ 6164 C | ≈ (0.337, 0.780) mm, 0.850 (corrected after implementation) |
+  | row b 6138 ↔ 6157 D | ≈ 0.264 mm (corrected after implementation) |
   | the two outer-loop gaps | 6.553 mm each, along the row |
 
   The checker (`testing-log/070-default-two-loops-map-check.cpp` or its successor) must report exactly these, and every other connection must close within 1e-6 mm. The testing log records the list.

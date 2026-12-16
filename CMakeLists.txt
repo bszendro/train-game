@@ -40,6 +40,7 @@ train_target_warnings(train_core)
 # Unit tests: link only train_core + Catch2.
 add_executable(core_tests
   core/tests/camera_tests.cpp
+  core/tests/catalog_tests.cpp
   core/tests/drive_box_tests.cpp
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp

@@ -32,12 +32,18 @@ _Avoid_: Segment, tile
 Umbrella term for a piece type or placed piece when the distinction doesn't matter.
 
 **Straight piece** / **Curved piece**:
-The two piece kinds without switching: a piece whose single path is a line, or an arc.
+The two kinds of piece with a single path: a line, or an arc.
 _Avoid_: "curve" for the piece
 
 **Switch**:
 A piece type with more than one state, whose paths depend on the state.
 _Avoid_: Turnout, point
+
+**Double slip**:
+A switch of two crossing paths with a slip path at each acute corner: in one state a bogie goes straight across, in the other it turns off onto the crossing path. It has no root.
+
+**Buffer stop**:
+The piece that ends a dead-end track: one joint and no path, so a bogie can't enter it.
 
 **Joint**:
 A point on a piece where it can connect to a joint of another piece, with a direction pointing out of the piece.
@@ -58,17 +64,17 @@ _Avoid_: Curve, route (reserved for a train's way through the whole layout)
 One line or arc of a path.
 
 **Root** / **Branch**:
-On a switch, the root is the joint where its paths split (joint A); a branch is any other joint (B, C, …) together with the path from the root to it.
+On a switch, the root is the joint where its paths split (joint A); a branch is any other joint (B, C, …) together with the path from the root to it. The double slip 6164 has no root, and so no branches.
 
 **Facing entry** / **Trailing entry**:
-A bogie entering a switch through its root (facing: it follows the switch's state), or through a branch (trailing: the switch is thrown to that branch).
+A bogie entering a switch through its root (facing: it follows the switch's state), or through a branch (trailing: it passes through to the root and the switch keeps its state, as with a spring switch).
 
 **Throw**:
-To change a switch's state: by the player, or by a trailing entry.
+To change a switch's state. Only the player throws.
 _Avoid_: Toggle, set, flip
 
 **Drive box**:
-The small grey box beside a switch with a black knob that shows the switch's state; clicking it throws the switch, unless the train is on it.
+A small grey box beside a switch with a black knob; a switch may have several. Each box selects one state: its knob shows whether that state is set, and clicking it throws the switch to that state, or back to its first state if it is already set, unless the train is on the switch.
 _Avoid_: Lever, motor, button
 
 ### Rolling stock
