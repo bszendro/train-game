@@ -44,7 +44,7 @@
     {"type": "6125"},
     {"type": "6127"},
     {"type": "6122"},
-    {"id": "sw-left-outer", "type": "6174"},
+    {"id": "sw-left-outer", "type": "6174", "state": 1},
     {"id": "outer-last", "type": "6125", "attach": {"to": {"piece": "sw-left-outer", "joint": "C"}}},
 
     // Inner loop, from the right crossover (outer switch B <-> inner switch C): right end upwards.
