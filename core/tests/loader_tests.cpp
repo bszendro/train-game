@@ -234,3 +234,15 @@ TEST_CASE("a malformed train object fails") {
     requireLoadError(withTrain(R"({"start": {"piece": "a", "entry": "A", "distance": 0}, "speed": "fast"})"),
                      "speed");
 }
+
+TEST_CASE("a state outside the piece type's states fails, naming the piece") {
+    requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": 2, "at": [0, 0, 0]})"),
+                     "unknown state 2 of piece 'x' (SW)");
+    requireLoadError(withPieces(R"({"id": "x", "type": "S100", "state": 1, "at": [0, 0, 0]})"),
+                     "unknown state 1 of piece 'x' (S100)");
+    requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": -1, "at": [0, 0, 0]})"),
+                     "unknown state -1 of piece 'x' (SW)");
+    // A piece without an id is named by its index; an attached piece is checked too.
+    requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "SW", "state": 2})"),
+                     "unknown state 2 of piece 1 (SW)");
+}

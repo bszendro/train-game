@@ -29,13 +29,34 @@ PieceType curve(const char* id, double radius, double degrees) {
     return t;
 }
 
+// A curved switch: A is the root; B the inner branch, an arc like the curve of the same radius and
+// angle; C the outer branch, a `lead` mm straight before the same arc. `turn` is +1 for a left
+// switch, -1 for its mirror image. State 0 routes A -> B, state 1 A -> C; B and C always lead to A.
+PieceType curvedSwitch(const char* id, double radius, double degrees, double lead, double turn) {
+    double sweep = degrees * kPi / 180.0;
+    Vec2 b{radius * std::sin(sweep), turn * radius * (1 - std::cos(sweep))};
+    Vec2 centre{0, turn * radius};
+    Segment arc = Segment::arc(centre, radius, -turn * kPi / 2, turn * sweep);
+    Segment outerArc = arc;
+    outerArc.centre.x += lead;
+    PieceType t;
+    t.id = id;
+    t.joints = {{{0, 0}, kPi}, {b, turn * sweep}, {{b.x + lead, b.y}, turn * sweep}};
+    t.addPath(0, 1, Path{{arc}});
+    t.addPath(0, 2, Path{{Segment::line({0, 0}, {lead, 0}), outerArc}});
+    t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
+    return t;
+}
+
 }  // namespace
 
 Catalog fleischmannCatalog() {
     Catalog c;
     for (PieceType t : {straight("6101", 200), straight("6102", 105), straight("6103", 100),
                         curve("6120", 356.5, 36), curve("6122", 356.5, 18),
-                        curve("6125", 420, 36), curve("6127", 420, 18)})
+                        curve("6125", 420, 36), curve("6127", 420, 18),
+                        curvedSwitch("6174", 356.5, 36, 63.5, 1),
+                        curvedSwitch("6175", 356.5, 36, 63.5, -1)})
         c[t.id] = t;
     return c;
 }

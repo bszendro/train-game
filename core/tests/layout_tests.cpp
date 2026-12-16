@@ -113,3 +113,11 @@ TEST_CASE("two S100 and four C90 close an oval") {
     requireNear(l.jointPose({last, 1}).pos, l.jointPose({first, 0}).pos);
     requireSameAngle(l.jointPose({last, 1}).angle, l.jointPose({first, 0}).angle + pi);
 }
+
+TEST_CASE("the switch dump has one line per switch, by id or else index, naming the branch") {
+    Layout l(testCatalog());
+    l.placeAt("S100", 0, 0, 0);
+    l.placeAt("TS", 0, 100, 0, 0, "west");
+    l.placeAt("TS", 0, 200, 0, 1);
+    REQUIRE(describeSwitches(l) == "switch_west=B\nswitch_2=C\n");
+}

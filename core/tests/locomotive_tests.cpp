@@ -365,3 +365,31 @@ TEST_CASE("a bogie walks across a two-segment path forward and backward") {
     requireNear(reverse.pos, {120, 0});
     requireSameAngle(reverse.heading, pi);
 }
+
+namespace {
+
+// A TS switch in `state` between S100s: one on its root A, one on each branch B and C.
+Layout switchWithStubs(int state) {
+    Layout l(testCatalog());
+    int sw = l.placeAt("TS", 0, 0, 0, state);
+    l.placeAttached("S100", 1, JointRef{sw, 0});  // piece 1, its B on the root
+    l.placeAttached("S100", 0, JointRef{sw, 1});  // piece 2
+    l.placeAttached("S100", 0, JointRef{sw, 2});  // piece 3
+    return l;
+}
+
+}  // namespace
+
+TEST_CASE("a facing entry into a switch follows its current state") {
+    // From the root stub (A -> B, towards the switch), 30 mm into the switch.
+    requireAt(walk(switchWithStubs(0), {1, 0, 1, 90}, 40), 0, 0, 1, 30);
+    requireAt(walk(switchWithStubs(1), {1, 0, 1, 90}, 40), 0, 0, 2, 30);
+}
+
+TEST_CASE("an entry from either branch of a switch leads to the root in either state") {
+    for (int state : {0, 1}) {
+        Layout l = switchWithStubs(state);
+        requireAt(walk(l, {2, 1, 0, 90}, 40), 0, 1, 0, 30);
+        requireAt(walk(l, {3, 1, 0, 90}, 40), 0, 2, 0, 30);
+    }
+}

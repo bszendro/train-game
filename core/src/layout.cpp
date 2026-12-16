@@ -35,8 +35,11 @@ int Layout::placeAt(const std::string& typeId, double x, double y, double angle,
 int Layout::place(const std::string& typeId, double x, double y, double angle, int state,
                   std::string id, bool placedAtPose) {
     const PieceType& t = typeNamed(typeId);
-    if (state < 0 || state >= static_cast<int>(t.states.size()))
-        throw LayoutError("unknown state " + std::to_string(state) + " of '" + typeId + "'");
+    if (state < 0 || state >= static_cast<int>(t.states.size())) {
+        std::string name = id.empty() ? std::to_string(pieces_.size()) : "'" + id + "'";
+        throw LayoutError("unknown state " + std::to_string(state) + " of piece " + name + " (" +
+                          typeId + ")");
+    }
     PlacedPiece p;
     p.id = std::move(id);
     p.typeId = typeId;
@@ -85,6 +88,19 @@ void Layout::connect(JointRef a, JointRef b) {
         throw LayoutError("joint connected twice");
     pieces_[a.piece].connections[a.joint] = b;
     pieces_[b.piece].connections[b.joint] = a;
+}
+
+std::string describeSwitches(const Layout& layout) {
+    std::string out;
+    const auto& pieces = layout.pieces();
+    for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
+        const auto& states = layout.typeOf(i).states;
+        if (states.size() < 2) continue;
+        const int branch = states[pieces[i].state].route[0];
+        out += "switch_" + (pieces[i].id.empty() ? std::to_string(i) : pieces[i].id) + "=" +
+               static_cast<char>('A' + branch) + "\n";
+    }
+    return out;
 }
 
 }  // namespace train

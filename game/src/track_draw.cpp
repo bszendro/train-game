@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace {
 
@@ -102,14 +103,26 @@ View makeView(ImDrawList* dl, Vec2 viewCentre, ImVec2 displaySize, float pixelsP
             1.0f / pixelsPerPoint};
 }
 
+// The paths of each placed piece in world coordinates, each path once, from its lower joint (on
+// a switch, the root).
+template <typename F>
+void forEachPiecePaths(const Layout& layout, F&& f) {
+    const auto& pieces = layout.pieces();
+    std::vector<Path> paths;
+    for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
+        paths.clear();
+        for (const auto& [key, path] : layout.typeOf(i).paths) {
+            if (key.first < key.second) paths.push_back(toWorld(pieces[i], path));
+        }
+        if (!paths.empty()) f(paths);
+    }
+}
+
 template <typename F>
 void forEachPath(const Layout& layout, F&& f) {
-    const auto& pieces = layout.pieces();
-    for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
-        for (const auto& [key, path] : layout.typeOf(i).paths) {
-            if (key.first < key.second) f(toWorld(pieces[i], path));  // each path once
-        }
-    }
+    forEachPiecePaths(layout, [&](const std::vector<Path>& paths) {
+        for (const Path& path : paths) f(path);
+    });
 }
 
 }  // namespace
@@ -120,13 +133,20 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 dis
 
     forEachPath(layout, [&](const Path& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
 
-    forEachPath(layout, [&](const Path& w) {
-        int n = std::max(1, static_cast<int>(std::floor(w.length() / kSleeperPitch)));
-        for (int i = 0; i < n; ++i) {
-            double t = (i + 0.5) / n;
-            double h = w.headingAt(t);
-            fillRect(v, w.pointAt(t), {std::cos(h), std::sin(h)}, kSleeperAlong, kSleeperAcross,
-                     kSleeper);
+    // Sleepers are spaced from the start of each path, at one pitch per piece: a switch's routes
+    // share their root, so there their sleepers coincide and look like one track.
+    forEachPiecePaths(layout, [&](const std::vector<Path>& paths) {
+        double shortest = paths.front().length();
+        for (const Path& w : paths) shortest = std::min(shortest, w.length());
+        const double pitch = shortest / std::max(1.0, std::floor(shortest / kSleeperPitch));
+        for (const Path& w : paths) {
+            const double length = w.length();
+            for (int i = 0; (i + 0.5) * pitch < length; ++i) {
+                double t = (i + 0.5) * pitch / length;
+                double h = w.headingAt(t);
+                fillRect(v, w.pointAt(t), {std::cos(h), std::sin(h)}, kSleeperAlong,
+                         kSleeperAcross, kSleeper);
+            }
         }
     });
 

@@ -1,0 +1,30 @@
+// The R1 oval with a 6174 and a 6175 in place of one curve at each end; their inner branches (B,
+// a 6120) are on the loop, their outer branches (C) lead onto a dead-end 6101.
+// Counter-clockwise (start entry A) makes a facing entry into sw174; clockwise (entry B) into
+// sw175. Lengths in mm, angles in degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [1500, 1000],
+  "pieces": [
+    {"id": "start", "type": "6101", "at": [550, 143.5, 0]},
+    {"type": "6101"},
+    {"id": "sw174", "type": "6174", "state": 0},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"id": "sw175", "type": "6175", "state": 0, "attach": {"joint": "B"}},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6120", "id": "last"},
+    {"type": "6101", "attach": {"to": {"piece": "sw174", "joint": "C"}}},
+    {"type": "6101", "attach": {"to": {"piece": "sw175", "joint": "C"}}}
+  ],
+  "connections": [
+    [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]
+  ],
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
+}

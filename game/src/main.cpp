@@ -133,7 +133,10 @@ bool writeDump(const std::string& file, const State& s) {
     }
     out << "gamemap=" << s.mapFile << "\n";
     if (s.map) out << "pieces=" << s.map->layout.pieces().size() << "\n";
-    if (s.screen == Screen::Game && s.map) out << train::describe(s.camera);
+    if (s.screen == Screen::Game && s.map) {
+        out << train::describe(s.camera);
+        out << train::describeSwitches(s.map->layout);
+    }
     if (s.screen == Screen::Game && s.map && s.loco) {
         out << train::describe(s.map->layout, *s.loco, train::kBogieSpacing);
     }
