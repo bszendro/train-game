@@ -277,14 +277,15 @@ TEST_CASE("flipDriveBox mirrors the drive box to the other side of the track") {
         testCatalog());
     REQUIRE(r.ok());
     const Layout& l = r.map->layout;
-    requireNear(driveBoxPose(l, 0)->centre, {70, 250});  // local (50, 30), turned 90 degrees
-    requireNear(driveBoxPose(l, 0)->towardTrack, {1, 0});
-    requireSameAngle(driveBoxPose(l, 0)->angle, pi / 2);
-    requireNear(*driveKnob(l, 0), {70 + kDriveKnobOffset, 250});  // still toward the track
-    requireNear(driveBoxPose(l, 1)->centre, {550, 170});
-    requireNear(driveBoxPose(l, 1)->towardTrack, {0, 1});
-    requireNear(driveBoxPose(l, 2)->centre, {750, 170});  // false: not mirrored
-    REQUIRE(driveBoxAt(l, {70, 250}, 0) == 0);
+    // local (50, 30), turned 90 degrees
+    requireNear(driveBoxPose(l, DriveBoxRef{0})->centre, {70, 250});
+    requireNear(driveBoxPose(l, DriveBoxRef{0})->towardTrack, {1, 0});
+    requireSameAngle(driveBoxPose(l, DriveBoxRef{0})->angle, pi / 2);
+    requireNear(*driveKnob(l, DriveBoxRef{0}), {70 + kDriveKnobOffset, 250});  // still toward the track
+    requireNear(driveBoxPose(l, DriveBoxRef{1})->centre, {550, 170});
+    requireNear(driveBoxPose(l, DriveBoxRef{1})->towardTrack, {0, 1});
+    requireNear(driveBoxPose(l, DriveBoxRef{2})->centre, {750, 170});  // false: not mirrored
+    REQUIRE(driveBoxAt(l, {70, 250}, 0) == DriveBoxRef{0});
     REQUIRE_FALSE(driveBoxAt(l, {130, 250}, 0));
 }
 
@@ -303,9 +304,9 @@ TEST_CASE("flipDriveBox mirrors both boxes of a switch with two") {
         withPieces(R"({"type": "TW", "at": [100, 200, 0], "flipDriveBox": true})"), testCatalog());
     REQUIRE(r.ok());
     const Layout& l = r.map->layout;
-    requireNear(driveBoxPose(l, {0, 0})->centre, {150, 170});
-    requireNear(driveBoxPose(l, {0, 0})->towardTrack, {0, 1});
-    requireNear(driveBoxPose(l, {0, 1})->centre, {150, 230});
-    requireNear(driveBoxPose(l, {0, 1})->towardTrack, {0, -1});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 0})->centre, {150, 170});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 0})->towardTrack, {0, 1});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 1})->centre, {150, 230});
+    requireNear(driveBoxPose(l, DriveBoxRef{0, 1})->towardTrack, {0, -1});
     REQUIRE(driveBoxAt(l, {150, 170}, 0) == DriveBoxRef{0, 0});  // the left box, now below
 }

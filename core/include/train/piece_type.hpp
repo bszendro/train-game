@@ -57,6 +57,9 @@ struct Path {
 
 struct State {
     std::vector<int> route;  // per entry joint: exit joint, or kDeadEnd
+    // What the dump calls this state, on a switch whose states aren't named by a branch from the
+    // root. Empty = the branch's joint letter.
+    std::string name{};
 };
 
 // A switch's drive box in the piece's local frame: its centre, the direction of its
@@ -76,9 +79,6 @@ struct PieceType {
     std::vector<Joint> joints;
     std::map<std::pair<int, int>, Path> paths;  // (entry, exit); reverses are always present
     std::vector<State> states;
-    // What the dump calls each state, for a switch whose states aren't named by a branch from the
-    // root. Empty = the branch's joint letter.
-    std::vector<std::string> stateNames;
     std::vector<DriveBox> driveBoxes;  // switches only
     // Look of a piece with no path (a buffer stop): mm of track drawn from joint A into the
     // piece, ending in a bumper beam. 0 = none.

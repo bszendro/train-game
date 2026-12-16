@@ -14,6 +14,15 @@ const DriveBox* boxOf(const Layout& layout, DriveBoxRef ref) {
 
 }  // namespace
 
+std::vector<DriveBoxRef> driveBoxRefs(const Layout& layout) {
+    std::vector<DriveBoxRef> refs;
+    for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
+        const int boxes = static_cast<int>(layout.typeOf(i).driveBoxes.size());
+        for (int b = 0; b < boxes; ++b) refs.emplace_back(i, b);
+    }
+    return refs;
+}
+
 std::optional<DriveBoxPose> driveBoxPose(const Layout& layout, DriveBoxRef ref) {
     const DriveBox* box = boxOf(layout, ref);
     if (!box) return std::nullopt;
@@ -38,17 +47,14 @@ std::optional<Vec2> driveKnob(const Layout& layout, DriveBoxRef ref) {
 }
 
 std::optional<DriveBoxRef> driveBoxAt(const Layout& layout, Vec2 point, double slack) {
-    for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
-        const int boxes = static_cast<int>(layout.typeOf(i).driveBoxes.size());
-        for (int b = 0; b < boxes; ++b) {
-            const auto box = driveBoxPose(layout, {i, b});
-            // The point in the box's own frame.
-            const double dx = point.x - box->centre.x, dy = point.y - box->centre.y;
-            const double c = std::cos(box->angle), s = std::sin(box->angle);
-            if (std::abs(c * dx + s * dy) <= kDriveBoxLength / 2 + slack &&
-                std::abs(c * dy - s * dx) <= kDriveBoxWidth / 2 + slack)
-                return DriveBoxRef{i, b};
-        }
+    for (const DriveBoxRef ref : driveBoxRefs(layout)) {
+        const auto box = driveBoxPose(layout, ref);
+        // The point in the box's own frame.
+        const double dx = point.x - box->centre.x, dy = point.y - box->centre.y;
+        const double c = std::cos(box->angle), s = std::sin(box->angle);
+        if (std::abs(c * dx + s * dy) <= kDriveBoxLength / 2 + slack &&
+            std::abs(c * dy - s * dx) <= kDriveBoxWidth / 2 + slack)
+            return ref;
     }
     return std::nullopt;
 }

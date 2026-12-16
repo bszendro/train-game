@@ -73,7 +73,7 @@ private:
 };
 
 // The switches' state dump lines: switch_<id>=<state>, one per placed piece with more than one
-// state, each ending in '\n'. <state> is the piece type's name for the state, or else the joint its
+// state, each ending in '\n'. <state> is the state's name, or else the joint its
 // root (A) currently leads to; <id> is the piece's id, or its index when it has none.
 std::string describeSwitches(const Layout& layout);
 

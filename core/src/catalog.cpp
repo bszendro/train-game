@@ -53,10 +53,10 @@ PieceType curvedSwitch(const char* id, double radius, double degrees, double lea
     return t;
 }
 
-// A standard point: A is the root; B the straight branch, `length` mm ahead; C the curved branch,
-// the same arc as the curve of that radius and angle. `turn` is +1 for a left point, -1 for its
+// A standard switch: A is the root; B the straight branch, `length` mm ahead; C the curved branch,
+// the same arc as the curve of that radius and angle. `turn` is +1 for a left switch, -1 for its
 // mirror image. State 0 routes A -> B, state 1 A -> C; B and C always lead to A.
-PieceType standardPoint(const char* id, double length, double radius, double degrees, double turn) {
+PieceType standardSwitch(const char* id, double length, double radius, double degrees, double turn) {
     double sweep = degrees * kPi / 180.0;
     Vec2 c{radius * std::sin(sweep), turn * radius * (1 - std::cos(sweep))};
     PieceType t;
@@ -71,12 +71,12 @@ PieceType standardPoint(const char* id, double length, double radius, double deg
     return t;
 }
 
-// A three-way point: the left standard point with its mirror image's branch added as joint D.
+// A three-way switch: the left standard switch with its mirror image's branch added as joint D.
 // State 0 routes A -> B, 1 A -> C (left), 2 A -> D (right). One drive box per side, mirror images,
 // each selecting the branch on its side.
-PieceType threeWayPoint(const char* id, double length, double radius, double degrees) {
-    PieceType t = standardPoint(id, length, radius, degrees, 1);
-    const PieceType right = standardPoint(id, length, radius, degrees, -1);
+PieceType threeWaySwitch(const char* id, double length, double radius, double degrees) {
+    PieceType t = standardSwitch(id, length, radius, degrees, 1);
+    const PieceType right = standardSwitch(id, length, radius, degrees, -1);
     t.joints.push_back(right.joints[2]);
     t.addPath(0, 3, right.paths.at({0, 2}));
     t.states = {State{{1, 0, 0, 0}}, State{{2, 0, 0, 0}}, State{{3, 0, 0, 0}}};
@@ -85,15 +85,15 @@ PieceType threeWayPoint(const char* id, double length, double radius, double deg
 }
 
 // A path turned half a turn about `centre`.
-Path reflected(Path path, Vec2 centre) {
-    auto flip = [centre](Vec2 p) { return Vec2{2 * centre.x - p.x, 2 * centre.y - p.y}; };
+Path halfTurned(Path path, Vec2 centre) {
+    auto turn = [centre](Vec2 p) { return Vec2{2 * centre.x - p.x, 2 * centre.y - p.y}; };
     for (Segment& g : path.segments) {
         if (g.kind == Segment::Kind::Arc) {
-            g.centre = flip(g.centre);
+            g.centre = turn(g.centre);
             g.startAngle += kPi;
         } else {
-            g.from = flip(g.from);
-            g.to = flip(g.to);
+            g.from = turn(g.from);
+            g.to = turn(g.to);
         }
     }
     return path;
@@ -120,9 +120,8 @@ PieceType doubleSlip(const char* id, double length, double diagonal, double degr
     t.addPath(0, 1, Path::line({0, 0}, {length, 0}));
     t.addPath(2, 3, Path::line(c, d));
     t.addPath(0, 3, slip);
-    t.addPath(1, 2, reflected(slip, centre));
-    t.states = {State{{1, 0, 3, 2}}, State{{3, 2, 1, 0}}};
-    t.stateNames = {"crossing", "branch"};
+    t.addPath(1, 2, halfTurned(slip, centre));
+    t.states = {State{{1, 0, 3, 2}, "crossing"}, State{{3, 2, 1, 0}, "branch"}};
     // 40 mm from the straight: at 37 the box would touch the A -> D route's ballast.
     t.driveBoxes = {DriveBox{{centre.x, 40}, 0, -1, 40}};
     return t;
@@ -148,9 +147,9 @@ Catalog fleischmannCatalog() {
                         curve("6125", 420, 36), curve("6127", 420, 18),
                         curvedSwitch("6174", 356.5, 36, 63.5, 1),
                         curvedSwitch("6175", 356.5, 36, 63.5, -1),
-                        standardPoint("6170", 200, 647, 18, 1),
-                        standardPoint("6171", 200, 647, 18, -1),
-                        threeWayPoint("6157", 200, 647, 18),
+                        standardSwitch("6170", 200, 647, 18, 1),
+                        standardSwitch("6171", 200, 647, 18, -1),
+                        threeWaySwitch("6157", 200, 647, 18),
                         doubleSlip("6164", 200, 210, 18),
                         bufferStop("6116", 50)})
         c[t.id] = t;
