@@ -22,6 +22,7 @@ struct PlacedPiece {
     double angle = 0;  // radians; local +x axis
     int state = 0;
     bool placedAt = false;  // placed by pose: its joint A is not a default attach target
+    bool flipDriveBox = false;  // its drive box is mirrored to the other side of the track
     std::vector<std::optional<JointRef>> connections;  // one slot per joint
 };
 
@@ -55,6 +56,7 @@ public:
     void connect(JointRef a, JointRef b);
     // `state` must be one of the piece type's states.
     void setState(int piece, int state) { pieces_.at(piece).state = state; }
+    void setFlipDriveBox(int piece, bool flip) { pieces_.at(piece).flipDriveBox = flip; }
 
     const std::vector<PlacedPiece>& pieces() const { return pieces_; }
     const PieceType& typeOf(int piece) const { return catalog_.at(pieces_.at(piece).typeId); }

@@ -61,11 +61,13 @@ struct State {
 };
 
 // Where a switch's drive box sits in the piece's local frame: its centre, the direction of its
-// long side, and which side of that direction the track is on (+1 left, -1 right).
+// long side, which side of that direction the track is on (+1 left, -1 right) and how far from
+// the centre the track's centreline is, which is what mirroring the box across the track takes.
 struct DriveBox {
     Vec2 centre;
     double angle = 0;  // radians
     double trackSide = 1;
+    double trackDistance = 0;  // mm
 };
 
 struct PieceType {

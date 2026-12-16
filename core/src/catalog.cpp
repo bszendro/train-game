@@ -49,7 +49,25 @@ PieceType curvedSwitch(const char* id, double radius, double degrees, double lea
     // which keeps it clear of both routes' ballast.
     const double along = 60 / radius, out = radius + 37;
     t.driveBox = DriveBox{{out * std::sin(along), turn * (radius - out * std::cos(along))},
-                          turn * along, turn};
+                          turn * along, turn, 37};
+    return t;
+}
+
+// A standard point: A is the root; B the straight branch, `length` mm ahead; C the curved branch,
+// the same arc as the curve of that radius and angle. `turn` is +1 for a left point, -1 for its
+// mirror image. State 0 routes A -> B, state 1 A -> C; B and C always lead to A.
+PieceType standardPoint(const char* id, double length, double radius, double degrees, double turn) {
+    double sweep = degrees * kPi / 180.0;
+    Vec2 c{radius * std::sin(sweep), turn * radius * (1 - std::cos(sweep))};
+    PieceType t;
+    t.id = id;
+    t.joints = {{{0, 0}, kPi}, {{length, 0}, 0}, {c, turn * sweep}};
+    t.addPath(0, 1, Path::line({0, 0}, {length, 0}));
+    t.addPath(0, 2, Path::arc({0, turn * radius}, radius, -turn * kPi / 2, turn * sweep));
+    t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
+    // The drive box: beside the root half, 37 mm from the straight on the side away from the
+    // branch.
+    t.driveBox = DriveBox{{60, -turn * 37}, 0, turn, 37};
     return t;
 }
 
@@ -68,10 +86,13 @@ PieceType bufferStop(const char* id, double stubLength) {
 Catalog fleischmannCatalog() {
     Catalog c;
     for (PieceType t : {straight("6101", 200), straight("6102", 105), straight("6103", 100),
+                        straight("6114", 100), curve("6138", 647, 18),
                         curve("6120", 356.5, 36), curve("6122", 356.5, 18),
                         curve("6125", 420, 36), curve("6127", 420, 18),
                         curvedSwitch("6174", 356.5, 36, 63.5, 1),
                         curvedSwitch("6175", 356.5, 36, 63.5, -1),
+                        standardPoint("6170", 200, 647, 18, 1),
+                        standardPoint("6171", 200, 647, 18, -1),
                         bufferStop("6116", 50)})
         c[t.id] = t;
     return c;

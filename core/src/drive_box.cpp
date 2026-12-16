@@ -9,10 +9,14 @@ std::optional<DriveBoxPose> driveBoxPose(const Layout& layout, int piece) {
     if (!box) return std::nullopt;
     const PlacedPiece& p = layout.pieces()[piece];
     const double angle = p.angle + box->angle;
-    return DriveBoxPose{
-        toWorld(p, box->centre),
-        angle,
-        {-std::sin(angle) * box->trackSide, std::cos(angle) * box->trackSide}};
+    Vec2 centre = toWorld(p, box->centre);
+    Vec2 toward{-std::sin(angle) * box->trackSide, std::cos(angle) * box->trackSide};
+    if (p.flipDriveBox) {
+        centre.x += 2 * box->trackDistance * toward.x;
+        centre.y += 2 * box->trackDistance * toward.y;
+        toward = {-toward.x, -toward.y};
+    }
+    return DriveBoxPose{centre, angle, toward};
 }
 
 std::optional<Vec2> driveKnob(const Layout& layout, int piece) {
