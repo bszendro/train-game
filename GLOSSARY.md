@@ -51,8 +51,25 @@ A setting of a piece type that decides, for each joint, which path a bogie enter
 _Avoid_: Position (of a switch)
 
 **Path**:
-The line a bogie follows through a piece from an entry joint to an exit joint; either a line or an arc. Every path can also be travelled in reverse, as the path from its exit joint back to its entry joint.
+The line a bogie follows through a piece from an entry joint to an exit joint: a sequence of segments, each a line or an arc, joined end to end. Every path can also be travelled in reverse, as the path from its exit joint back to its entry joint.
 _Avoid_: Curve, route (reserved for a train's way through the whole layout)
+
+**Segment**:
+One line or arc of a path.
+
+**Root** / **Branch**:
+On a switch, the root is the joint where its paths split (joint A); a branch is any other joint (B, C, …) together with the path from the root to it.
+
+**Facing entry** / **Trailing entry**:
+A bogie entering a switch through its root (facing: it follows the switch's state), or through a branch (trailing: the switch is thrown to that branch).
+
+**Throw**:
+To change a switch's state: by the player, or by a trailing entry.
+_Avoid_: Toggle, set, flip
+
+**Drive box**:
+The small grey box beside a switch with a black knob that shows the switch's state; clicking it throws the switch, unless the train is on it.
+_Avoid_: Lever, motor, button
 
 ### Rolling stock
 
