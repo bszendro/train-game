@@ -45,6 +45,11 @@ PieceType curvedSwitch(const char* id, double radius, double degrees, double lea
     t.addPath(0, 1, Path{{arc}});
     t.addPath(0, 2, Path{{Segment::line({0, 0}, {lead, 0}), outerArc}});
     t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
+    // The drive box: on the convex side, 37 mm from the A -> B centreline, 60 mm along from A,
+    // which keeps it clear of both routes' ballast.
+    const double along = 60 / radius, out = radius + 37;
+    t.driveBox = DriveBox{{out * std::sin(along), turn * (radius - out * std::cos(along))},
+                          turn * along, turn};
     return t;
 }
 

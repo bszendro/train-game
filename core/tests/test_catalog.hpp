@@ -1,5 +1,5 @@
 #pragma once
-// The shared test catalog: S100, C90, LC (line then arc) and the fake switches SW and TS. Round numbers, written by hand.
+// The shared test catalog: S100, C90, LC (line then arc) and the fake switches SW, TS and TSm. Round numbers, written by hand.
 #include <numbers>
 
 #include "train/piece_type.hpp"
@@ -50,17 +50,26 @@ inline PieceType makeSW() {
 }
 
 // Fake switch shaped like the real ones: state 0 routes A -> B, state 1 A -> C, and B and C
-// always route to A.
+// always route to A. Its drive box is at (50, -30), along the x axis, the track to its left.
 inline PieceType makeTS() {
     PieceType t = makeSW();
     t.id = "TS";
     t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
+    t.driveBox = DriveBox{{50, -30}, 0, 1};
+    return t;
+}
+
+// TS mirrored: the drive box on the other side of the x axis, the track to its right.
+inline PieceType makeTSm() {
+    PieceType t = makeTS();
+    t.id = "TSm";
+    t.driveBox = DriveBox{{50, 30}, 0, -1};
     return t;
 }
 
 inline Catalog testCatalog() {
     Catalog c;
-    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS()}) c[t.id] = t;
+    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm()}) c[t.id] = t;
     return c;
 }
 

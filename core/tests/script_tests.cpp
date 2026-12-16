@@ -82,3 +82,15 @@ TEST_CASE("shot takes a file and an optional region") {
     REQUIRE_FALSE(parseScript("shot b.png 1 2 3 x").ok());
     REQUIRE_FALSE(parseScript("shot b.png 1 2 0 4").ok());
 }
+
+TEST_CASE("click takes a window point") {
+    auto result = parseScript("click 412.5 -3");
+    REQUIRE(result.ok());
+    auto c = std::get<Click>(result.commands.at(0));
+    REQUIRE(c.x == 412.5);
+    REQUIRE(c.y == -3.0);
+    REQUIRE_FALSE(parseScript("click").ok());
+    REQUIRE_FALSE(parseScript("click 1").ok());
+    REQUIRE_FALSE(parseScript("click 1 2 3").ok());
+    REQUIRE_FALSE(parseScript("click 1 x").ok());
+}

@@ -150,3 +150,10 @@ TEST_CASE("a no-key pan while the view is small does not lose the centre for a l
     resizeView(c, kMap, kView);
     requireNear(c.centre, {800, 600});
 }
+
+TEST_CASE("a window point maps to the world point shown there, screen y flipped") {
+    const Camera camera{{500, 300}, {500, 300}};
+    requireNear(screenToWorld(camera, {400, 300}, {800, 600}), {500, 300});
+    requireNear(screenToWorld(camera, {0, 0}, {800, 600}), {100, 600});
+    requireNear(screenToWorld(camera, {800, 600}, {800, 600}), {900, 0});
+}
