@@ -133,3 +133,9 @@ TEST_CASE("a placed piece's local points and paths map into the world by its pos
     requireSameAngle(path.headingAt(0), pi / 2);
     requireSameAngle(path.headingAt(1), pi);
 }
+
+TEST_CASE("the switch dump names a three-way switch's branch B, C or D") {
+    Layout l(testCatalog());
+    for (int state : {0, 1, 2}) l.placeAt("TW", 0, 100 * state, 0, state);
+    REQUIRE(describeSwitches(l) == "switch_0=B\nswitch_1=C\nswitch_2=D\n");
+}

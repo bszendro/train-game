@@ -22,7 +22,7 @@ struct PlacedPiece {
     double angle = 0;  // radians; local +x axis
     int state = 0;
     bool placedAt = false;  // placed by pose: its joint A is not a default attach target
-    bool flipDriveBox = false;  // its drive box is mirrored to the other side of the track
+    bool flipDriveBox = false;  // its drive boxes are mirrored to the other side of the track
     std::vector<std::optional<JointRef>> connections;  // one slot per joint
 };
 

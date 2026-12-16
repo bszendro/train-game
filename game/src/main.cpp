@@ -481,8 +481,8 @@ int main(int argc, char** argv) {
                     const train::Vec2 world = train::screenToWorld(
                         state.camera, {event.button.x, event.button.y}, view);
                     train::Layout& layout = state.map->layout;
-                    if (const auto piece = train::driveBoxAt(layout, world, train::kDriveBoxSlack))
-                        train::requestThrow(layout, *piece, state.loco, train::kBogieSpacing);
+                    if (const auto box = train::driveBoxAt(layout, world, train::kDriveBoxSlack))
+                        train::requestThrow(layout, *box, state.loco, train::kBogieSpacing);
                 }
             }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&

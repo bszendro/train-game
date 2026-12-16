@@ -48,8 +48,8 @@ PieceType curvedSwitch(const char* id, double radius, double degrees, double lea
     // The drive box: on the convex side, 37 mm from the A -> B centreline, 60 mm along from A,
     // which keeps it clear of both routes' ballast.
     const double along = 60 / radius, out = radius + 37;
-    t.driveBox = DriveBox{{out * std::sin(along), turn * (radius - out * std::cos(along))},
-                          turn * along, turn, 37};
+    t.driveBoxes = {DriveBox{{out * std::sin(along), turn * (radius - out * std::cos(along))},
+                             turn * along, turn, 37}};
     return t;
 }
 
@@ -67,7 +67,20 @@ PieceType standardPoint(const char* id, double length, double radius, double deg
     t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
     // The drive box: beside the root half, 37 mm from the straight on the side away from the
     // branch.
-    t.driveBox = DriveBox{{60, -turn * 37}, 0, turn, 37};
+    t.driveBoxes = {DriveBox{{60, -turn * 37}, 0, turn, 37}};
+    return t;
+}
+
+// A three-way point: the left standard point with its mirror image's branch added as joint D.
+// State 0 routes A -> B, 1 A -> C (left), 2 A -> D (right). One drive box per side, mirror images,
+// each selecting the branch on its side.
+PieceType threeWayPoint(const char* id, double length, double radius, double degrees) {
+    PieceType t = standardPoint(id, length, radius, degrees, 1);
+    const PieceType right = standardPoint(id, length, radius, degrees, -1);
+    t.joints.push_back(right.joints[2]);
+    t.addPath(0, 3, right.paths.at({0, 2}));
+    t.states = {State{{1, 0, 0, 0}}, State{{2, 0, 0, 0}}, State{{3, 0, 0, 0}}};
+    t.driveBoxes = {DriveBox{{60, 37}, 0, -1, 37, 1}, DriveBox{{60, -37}, 0, 1, 37, 2}};
     return t;
 }
 
@@ -93,6 +106,7 @@ Catalog fleischmannCatalog() {
                         curvedSwitch("6175", 356.5, 36, 63.5, -1),
                         standardPoint("6170", 200, 647, 18, 1),
                         standardPoint("6171", 200, 647, 18, -1),
+                        threeWayPoint("6157", 200, 647, 18),
                         bufferStop("6116", 50)})
         c[t.id] = t;
     return c;

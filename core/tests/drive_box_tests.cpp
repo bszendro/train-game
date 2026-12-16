@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <numbers>
+#include <tuple>
 
 #include "test_catalog.hpp"
 #include "tolerance.hpp"
@@ -116,4 +117,49 @@ TEST_CASE("the knob sits toward the track in state B and away from it in state C
     l.setState(right, 1);
     requireNear(*driveKnob(l, left), {50, -30 - kDriveKnobOffset});
     requireNear(*driveKnob(l, right), {250, 30 + kDriveKnobOffset});
+}
+
+// TW's left box (selects state 1) is centred on (50, 30), its right box (state 2) on (50, -30).
+TEST_CASE("each of a switch's drive boxes is hit on its own") {
+    Layout l(testCatalog());
+    const int tw = l.placeAt("TW", 0, 0, 0);
+    REQUIRE(driveBoxAt(l, {50, 30}, kSlack) == DriveBoxRef{tw, 0});
+    REQUIRE(driveBoxAt(l, {50, -30}, kSlack) == DriveBoxRef{tw, 1});
+    requireNear(driveBoxPose(l, {tw, 0})->centre, {50, 30});
+    requireNear(driveBoxPose(l, {tw, 1})->centre, {50, -30});
+    REQUIRE_FALSE(driveBoxPose(l, {tw, 2}));
+}
+
+TEST_CASE("a click on a box selects its state, or goes back to 0 if that state is set") {
+    Layout l(testCatalog());
+    const int tw = l.placeAt("TW", 0, 0, 0);
+    // {box, state before, state after}
+    for (const auto& [box, before, after] : {std::tuple{0, 0, 1}, std::tuple{0, 1, 0},
+                                             std::tuple{0, 2, 1}, std::tuple{1, 0, 2},
+                                             std::tuple{1, 2, 0}, std::tuple{1, 1, 2}}) {
+        l.setState(tw, before);
+        REQUIRE(requestThrow(l, {tw, box}, std::nullopt, kSpacing));
+        REQUIRE(l.pieces()[tw].state == after);
+    }
+}
+
+TEST_CASE("both boxes of a switch are refused while a bogie is on it") {
+    Layout l(testCatalog());
+    l.placeAt("TW", 0, 0, 0);
+    for (int box : {0, 1}) REQUIRE_FALSE(requestThrow(l, {0, box}, locoAt(l, 0, 60), kSpacing));
+    REQUIRE(l.pieces()[0].state == 0);
+}
+
+TEST_CASE("a box's knob is away from the track only while its own state is set") {
+    Layout l(testCatalog());
+    const int tw = l.placeAt("TW", 0, 0, 0);
+    const double toward = 30 - kDriveKnobOffset, away = 30 + kDriveKnobOffset;
+    // {state, distance of the left knob and of the right knob from the straight}
+    for (const auto& [state, left, right] : {std::tuple{0, toward, toward},
+                                             std::tuple{1, away, toward},
+                                             std::tuple{2, toward, away}}) {
+        l.setState(tw, state);
+        requireNear(*driveKnob(l, {tw, 0}), {50, left});
+        requireNear(*driveKnob(l, {tw, 1}), {50, -right});
+    }
 }

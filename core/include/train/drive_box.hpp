@@ -12,6 +12,15 @@ inline constexpr double kDriveBoxSlack = 4.0;  // click tolerance on every side
 inline constexpr double kDriveKnobSize = 6.0;  // square
 inline constexpr double kDriveKnobOffset = 3.0;  // from the box centre, across the box
 
+// One drive box of a placed switch: the piece's index and the box's index in its piece type. A
+// bare piece index means the piece's first box.
+struct DriveBoxRef {
+    int piece;
+    int box;
+    DriveBoxRef(int pieceIndex, int boxIndex = 0) : piece(pieceIndex), box(boxIndex) {}
+    bool operator==(const DriveBoxRef&) const = default;
+};
+
 // A placed switch's drive box: its centre, the direction of its long side and the unit vector
 // from the box towards the track.
 struct DriveBoxPose {
@@ -20,18 +29,20 @@ struct DriveBoxPose {
     Vec2 towardTrack;
 };
 
-// nullopt for a piece without a drive box.
-std::optional<DriveBoxPose> driveBoxPose(const Layout& layout, int piece);
+// nullopt for a box the piece doesn't have.
+std::optional<DriveBoxPose> driveBoxPose(const Layout& layout, DriveBoxRef ref);
 
-// The centre of the box's knob, which shows the state: toward the track in state 0 (B), away
-// from it in state 1 (C). nullopt for a piece without a drive box.
-std::optional<Vec2> driveKnob(const Layout& layout, int piece);
+// The centre of the box's knob, which shows the state: away from the track while the state the box
+// selects is set, toward it otherwise. nullopt for a box the piece doesn't have.
+std::optional<Vec2> driveKnob(const Layout& layout, DriveBoxRef ref);
 
-// The switch whose drive box, grown by `slack` on every side, holds `point`.
-std::optional<int> driveBoxAt(const Layout& layout, Vec2 point, double slack);
+// The drive box which, grown by `slack` on every side, holds `point`.
+std::optional<DriveBoxRef> driveBoxAt(const Layout& layout, Vec2 point, double slack);
 
-// The player's throw: throws the switch to its other state and returns true. Refused,
-// changing nothing, while either bogie of the locomotive is on it, and for a piece that isn't a switch.
-bool requestThrow(Layout& layout, int piece, const std::optional<Locomotive>& loco, double spacing);
+// The player's click on a box: throws the switch to the state the box selects, or back to state 0
+// if that is already set, and returns true. Refused, changing nothing, while either bogie of the
+// locomotive is on the switch, and for a box the piece doesn't have.
+bool requestThrow(Layout& layout, DriveBoxRef ref, const std::optional<Locomotive>& loco,
+                  double spacing);
 
 }  // namespace train
