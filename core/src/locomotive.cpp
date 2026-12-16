@@ -50,14 +50,7 @@ Pose poseAt(const Layout& layout, const BogiePos& pos) {
     const PlacedPiece& piece = layout.pieces()[pos.piece];
     double len = path.length();
     double t = len > 0 ? std::clamp(pos.s / len, 0.0, 1.0) : 0.0;
-    double local;
-    if (path.kind == Path::Kind::Arc) {
-        double a = path.startAngle + t * path.sweep;
-        local = a + (path.sweep < 0 ? -std::numbers::pi / 2 : std::numbers::pi / 2);
-    } else {
-        local = std::atan2(path.to.y - path.from.y, path.to.x - path.from.x);
-    }
-    return {toWorld(piece, path.pointAt(t)), local + piece.angle};
+    return {toWorld(piece, path.pointAt(t)), path.headingAt(t) + piece.angle};
 }
 
 std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance) {

@@ -7,6 +7,7 @@ namespace {
 
 using train::Layout;
 using train::Path;
+using train::Segment;
 using train::Vec2;
 
 constexpr float kBallastWidth = 40.0f;
@@ -46,67 +47,43 @@ struct View {
     float stroke(float w) const { return std::max(w, minStroke); }
 };
 
-// A path in world coordinates.
-struct WorldPath {
-    Path::Kind kind;
-    Vec2 from, to;  // line
-    Vec2 centre;    // arc
-    double radius, startAngle, sweep;
-    double length;
-    Vec2 point(double t) const {
-        if (kind == Path::Kind::Arc) {
-            double a = startAngle + t * sweep;
-            return {centre.x + radius * std::cos(a), centre.y + radius * std::sin(a)};
-        }
-        return {from.x + t * (to.x - from.x), from.y + t * (to.y - from.y)};
-    }
-    // Unit tangent in the direction of travel.
-    Vec2 tangent(double t) const {
-        if (kind == Path::Kind::Arc) {
-            double a = startAngle + t * sweep;
-            double sgn = sweep < 0 ? -1 : 1;
-            return {-sgn * std::sin(a), sgn * std::cos(a)};
-        }
-        return {(to.x - from.x) / length, (to.y - from.y) / length};
-    }
-};
-
 Vec2 transform(const train::PlacedPiece& p, Vec2 v) {
     double c = std::cos(p.angle), s = std::sin(p.angle);
     return {p.pos.x + c * v.x - s * v.y, p.pos.y + s * v.x + c * v.y};
 }
 
-WorldPath toWorld(const train::PlacedPiece& piece, const Path& p) {
-    WorldPath w{};
-    w.kind = p.kind;
-    w.length = p.length();
-    if (p.kind == Path::Kind::Arc) {
-        w.centre = transform(piece, p.centre);
-        w.radius = p.radius;
-        w.startAngle = p.startAngle + piece.angle;
-        w.sweep = p.sweep;
-    } else {
-        w.from = transform(piece, p.from);
-        w.to = transform(piece, p.to);
+// The path of a placed piece in world coordinates.
+Path toWorld(const train::PlacedPiece& piece, Path path) {
+    for (Segment& g : path.segments) {
+        if (g.kind == Segment::Kind::Arc) {
+            g.centre = transform(piece, g.centre);
+            g.startAngle += piece.angle;
+        } else {
+            g.from = transform(piece, g.from);
+            g.to = transform(piece, g.to);
+        }
     }
-    return w;
+    return path;
 }
 
-// Strokes the path offset sideways by `offset` mm (left of travel positive).
-void strokePath(const View& v, const WorldPath& w, float offset, float width, ImU32 col) {
-    if (w.kind == Path::Kind::Arc) {
-        double sgn = w.sweep < 0 ? -1 : 1;
-        double r = w.radius - sgn * offset;
-        ImVec2 c = v.toScreen(w.centre);
-        // Screen y is flipped, so world angles are negated.
-        v.dl->PathArcTo(c, static_cast<float>(r), static_cast<float>(-w.startAngle),
-                        static_cast<float>(-(w.startAngle + w.sweep)), 0);
-        v.dl->PathStroke(col, ImDrawFlags_None, v.stroke(width));
-    } else {
-        Vec2 n{-(w.to.y - w.from.y) / w.length, (w.to.x - w.from.x) / w.length};
-        Vec2 a{w.from.x + n.x * offset, w.from.y + n.y * offset};
-        Vec2 b{w.to.x + n.x * offset, w.to.y + n.y * offset};
-        v.dl->AddLine(v.toScreen(a), v.toScreen(b), col, v.stroke(width));
+// Strokes every segment of the path, offset sideways by `offset` mm (left of travel positive).
+void strokePath(const View& v, const Path& path, float offset, float width, ImU32 col) {
+    for (const Segment& g : path.segments) {
+        if (g.kind == Segment::Kind::Arc) {
+            double sgn = g.sweep < 0 ? -1 : 1;
+            double r = g.radius - sgn * offset;
+            ImVec2 c = v.toScreen(g.centre);
+            // Screen y is flipped, so world angles are negated.
+            v.dl->PathArcTo(c, static_cast<float>(r), static_cast<float>(-g.startAngle),
+                            static_cast<float>(-(g.startAngle + g.sweep)), 0);
+            v.dl->PathStroke(col, ImDrawFlags_None, v.stroke(width));
+        } else {
+            double length = g.length();
+            Vec2 n{-(g.to.y - g.from.y) / length, (g.to.x - g.from.x) / length};
+            Vec2 a{g.from.x + n.x * offset, g.from.y + n.y * offset};
+            Vec2 b{g.to.x + n.x * offset, g.to.y + n.y * offset};
+            v.dl->AddLine(v.toScreen(a), v.toScreen(b), col, v.stroke(width));
+        }
     }
 }
 
@@ -141,17 +118,19 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 dis
                float pixelsPerPoint) {
     View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
 
-    forEachPath(layout, [&](const WorldPath& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
+    forEachPath(layout, [&](const Path& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
 
-    forEachPath(layout, [&](const WorldPath& w) {
-        int n = std::max(1, static_cast<int>(std::floor(w.length / kSleeperPitch)));
+    forEachPath(layout, [&](const Path& w) {
+        int n = std::max(1, static_cast<int>(std::floor(w.length() / kSleeperPitch)));
         for (int i = 0; i < n; ++i) {
             double t = (i + 0.5) / n;
-            fillRect(v, w.point(t), w.tangent(t), kSleeperAlong, kSleeperAcross, kSleeper);
+            double h = w.headingAt(t);
+            fillRect(v, w.pointAt(t), {std::cos(h), std::sin(h)}, kSleeperAlong, kSleeperAcross,
+                     kSleeper);
         }
     });
 
-    forEachPath(layout, [&](const WorldPath& w) {
+    forEachPath(layout, [&](const Path& w) {
         strokePath(v, w, kRailOffset, kRailWidth, kRail);
         strokePath(v, w, -kRailOffset, kRailWidth, kRail);
     });

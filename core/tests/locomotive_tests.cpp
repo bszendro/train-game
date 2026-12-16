@@ -222,7 +222,7 @@ TEST_CASE("rear bogie on an arc is a chord shorter than the spacing") {
     REQUIRE(rear);
     Vec2 f = poseAt(l, front).pos, r = poseAt(l, *rear).pos;
     double chord = std::hypot(f.x - r.x, f.y - r.y);
-    const double radius = testCatalog().at("C90").paths.at({0, 1}).radius;
+    const double radius = testCatalog().at("C90").paths.at({0, 1}).segments.front().radius;
     REQUIRE(chord < kSpacing);
     // Front at s = 150 and rear at s = 50: 100 mm of arc is 100 / radius radians.
     REQUIRE_THAT(chord, Catch::Matchers::WithinAbs(2 * radius * std::sin(kSpacing / radius / 2), kTolerance));
@@ -335,4 +335,33 @@ TEST_CASE("routeOf gives the exit joint for the piece's state, kDeadEnd where it
     REQUIRE(routeOf(l, 1, 0) == 2);
     REQUIRE(routeOf(l, 1, 1) == kDeadEnd);
     REQUIRE(routeOf(l, 1, 7) == kDeadEnd);
+}
+
+TEST_CASE("a bogie walks across a two-segment path forward and backward") {
+    Layout l(testCatalog());
+    l.placeAt("S100", 0, 0, 0);    // 0
+    l.placeAttached("LC");         // 1: from (100, 0), line to (150, 0), arc to (250, 100)
+    l.placeAttached("S100");       // 2: from (250, 100) towards +y
+    const double lc = 50 + 100 * pi / 2;
+    // Forward: over the piece joint, the segment boundary and out of the far end.
+    auto onLine = walk(l, {0, 0, 1, 90}, 30);
+    requireAt(onLine, 1, 0, 1, 20);
+    requireNear(poseAt(l, *onLine).pos, {120, 0});
+    requireSameAngle(poseAt(l, *onLine).heading, 0);
+    auto onArc = walk(l, *onLine, 30 + 100 * pi / 4);
+    requireAt(onArc, 1, 0, 1, 50 + 100 * pi / 4);
+    const double h = 100 * std::sin(pi / 4);
+    requireNear(poseAt(l, *onArc).pos, {150 + h, 100 - h});
+    requireSameAngle(poseAt(l, *onArc).heading, pi / 4);
+    requireAt(walk(l, *onArc, 100 * pi / 4 + 10), 2, 0, 1, 10);
+    // Backward: in from the far piece, over both boundaries.
+    requireAt(walk(l, {2, 0, 1, 10}, -20), 1, 0, 1, lc - 10);
+    auto back = walk(l, *onArc, -(100 * pi / 4 + 30));
+    requireAt(back, 1, 0, 1, 20);
+    requireNear(poseAt(l, *back).pos, {120, 0});
+    requireAt(walk(l, *back, -30), 0, 0, 1, 90);
+    // Travelled the other way (B -> A), the arc comes first.
+    Pose reverse = poseAt(l, *enterAt(l, 1, 1, lc - 20));
+    requireNear(reverse.pos, {120, 0});
+    requireSameAngle(reverse.heading, pi);
 }

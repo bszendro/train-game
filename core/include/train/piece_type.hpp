@@ -18,7 +18,8 @@ struct Joint {
     double angle;  // outward direction, radians
 };
 
-struct Path {
+// One line or arc of a path.
+struct Segment {
     enum class Kind { Line, Arc };
     Kind kind = Kind::Line;
     Vec2 from, to;                // Line
@@ -27,11 +28,27 @@ struct Path {
     double startAngle = 0;
     double sweep = 0;             // signed, CCW positive
 
-    static Path line(Vec2 from, Vec2 to);
-    static Path arc(Vec2 centre, double radius, double startAngle, double sweep);
+    static Segment line(Vec2 from, Vec2 to);
+    static Segment arc(Vec2 centre, double radius, double startAngle, double sweep);
 
     double length() const;
-    Vec2 pointAt(double t) const;  // t in [0, 1], proportional to distance
+    Vec2 pointAt(double t) const;    // t in [0, 1], proportional to distance
+    double headingAt(double t) const;  // direction of travel, radians
+    Segment reversed() const;
+};
+
+// Segments joined end to end; there is always at least one.
+struct Path {
+    std::vector<Segment> segments{Segment{}};
+
+    static Path line(Vec2 from, Vec2 to) { return {{Segment::line(from, to)}}; }
+    static Path arc(Vec2 centre, double radius, double startAngle, double sweep) {
+        return {{Segment::arc(centre, radius, startAngle, sweep)}};
+    }
+
+    double length() const;
+    Vec2 pointAt(double t) const;  // t in [0, 1], proportional to distance over all segments
+    double headingAt(double t) const;
     Path reversed() const;
 };
 

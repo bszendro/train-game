@@ -1,5 +1,5 @@
 #pragma once
-// The shared test catalog: S100, C90 and a fake SW. Round numbers, written by hand.
+// The shared test catalog: S100, C90, LC (line then arc) and a fake SW. Round numbers, written by hand.
 #include <numbers>
 
 #include "train/piece_type.hpp"
@@ -26,6 +26,17 @@ inline PieceType makeC90() {
     return t;
 }
 
+// A two-segment path: a 50 mm line, then r = 100, 90 degrees, turning left, tangent to it.
+inline PieceType makeLC() {
+    constexpr double pi = std::numbers::pi;
+    PieceType t;
+    t.id = "LC";
+    t.joints = {{{0, 0}, pi}, {{150, 100}, pi / 2}};
+    t.addPath(0, 1, Path{{Segment::line({0, 0}, {50, 0}), Segment::arc({50, 100}, 100, -pi / 2, pi / 2)}});
+    t.states = {State{{1, 0}}};
+    return t;
+}
+
 // Fake switch: three joints, two states. State 1 can't be entered at B.
 inline PieceType makeSW() {
     constexpr double pi = std::numbers::pi;
@@ -40,7 +51,7 @@ inline PieceType makeSW() {
 
 inline Catalog testCatalog() {
     Catalog c;
-    for (PieceType t : {makeS100(), makeC90(), makeSW()}) c[t.id] = t;
+    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW()}) c[t.id] = t;
     return c;
 }
 
