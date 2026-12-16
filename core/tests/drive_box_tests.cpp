@@ -89,7 +89,7 @@ TEST_CASE("a throw request is refused while either bogie is on the switch") {
     }
 }
 
-TEST_CASE("after a trailing entry throws a switch, a request is refused while the rear bogie is on it") {
+TEST_CASE("after a trailing entry, a request is refused while the rear bogie is on the switch") {
     Layout l = switchLine();
     l.placeAttached("S100", 0, JointRef{1, 2});  // piece 3, on C
     Locomotive loco{*enterAt(l, 3, 1, 50), 10};  // towards the switch, which is in state B
@@ -97,7 +97,7 @@ TEST_CASE("after a trailing entry throws a switch, a request is refused while th
     REQUIRE(loco.front.piece == 0);
     REQUIRE(rearBogie(l, loco.front, kSpacing)->piece == 1);
     REQUIRE_FALSE(requestThrow(l, 1, loco, kSpacing));
-    REQUIRE(l.pieces()[1].state == 1);
+    REQUIRE(l.pieces()[1].state == 0);
 }
 
 TEST_CASE("a throw request on a plain piece does nothing") {

@@ -394,29 +394,24 @@ TEST_CASE("an entry from either branch of a switch leads to the root in either s
     }
 }
 
-TEST_CASE("a trailing entry from the branch the switch does not lead to throws it") {
-    Layout l = switchWithStubs(0);  // in state B
-    Locomotive loco{{3, 1, 0, 90}, 300};  // on C's stub, heading for the switch
-    step(l, loco, 0.1, 50);
-    requireAt(loco.front, 0, 2, 0, 20);
-    REQUIRE(l.pieces()[0].state == 1);
-}
-
-TEST_CASE("backing up, the leading rear bogie throws the switch by a trailing entry") {
-    Layout l = switchWithStubs(0);  // in state B
-    // On C's stub facing away from the switch: the rear bogie is 10 mm from it, the front 60.
-    Locomotive loco{{3, 0, 1, 60}, -300};
-    step(l, loco, 0.1, 50);
-    requireAt(loco.front, 3, 0, 1, 30);  // the front hasn't reached the switch
-    REQUIRE(l.pieces()[0].state == 1);
-}
-
-TEST_CASE("a trailing entry from the branch the switch already leads to changes nothing") {
-    Layout l = switchWithStubs(1);  // in state C
-    Locomotive loco{{3, 1, 0, 90}, 300};
-    step(l, loco, 0.1, 50);
-    requireAt(loco.front, 0, 2, 0, 20);
-    REQUIRE(l.pieces()[0].state == 1);
+TEST_CASE("a trailing entry from either branch passes to the root and leaves the state") {
+    for (int state : {0, 1}) {
+        for (int branch : {1, 2}) {
+            const int stub = branch + 1;  // the S100 on that branch
+            // Forward the front bogie leads into the switch, backing up the rear one does.
+            for (double speed : {300.0, -300.0}) {
+                Layout l = switchWithStubs(state);
+                Locomotive loco = speed > 0 ? Locomotive{{stub, 1, 0, 90}, speed}
+                                            : Locomotive{{stub, 0, 1, 60}, speed};
+                // 210 mm on, both bogies are past the switch, on the root's stub.
+                for (int i = 0; i < 7; ++i) step(l, loco, 0.1, 50);
+                REQUIRE(loco.speed == speed);
+                REQUIRE(loco.front.piece == 1);
+                REQUIRE(rearBogie(l, loco.front, 50)->piece == 1);
+                REQUIRE(l.pieces()[0].state == state);
+            }
+        }
+    }
 }
 
 TEST_CASE("a facing entry never throws a switch, driving forward or backing up") {
@@ -434,33 +429,6 @@ TEST_CASE("a facing entry never throws a switch, driving forward or backing up")
     }
 }
 
-TEST_CASE("the following bogie takes the same path through a switch the leading one threw") {
-    // From C's stub to the root's stub, forward and backing up.
-    for (double speed : {300.0, -300.0}) {
-        Layout l = switchWithStubs(0);
-        Locomotive loco = speed > 0 ? Locomotive{{3, 1, 0, 90}, speed}
-                                    : Locomotive{{3, 0, 1, 60}, speed};
-        // 150 mm on, the leading bogie is past the switch or deep in it, the following one in it.
-        for (int i = 0; i < 5; ++i) step(l, loco, 0.1, 50);
-        auto rear = rearBogie(l, loco.front, 50);
-        REQUIRE(rear);
-        const BogiePos& follower = speed > 0 ? *rear : loco.front;
-        REQUIRE(follower.piece == 0);
-        REQUIRE((speed > 0 ? follower.entry : follower.exit) == 2);  // on the A-C path
-        REQUIRE(l.pieces()[0].state == 1);
-    }
-}
-
-TEST_CASE("walking and finding the rear bogie never throw a switch") {
-    Layout l = switchWithStubs(0);  // in state B
-    REQUIRE(walk(l, {3, 1, 0, 90}, 40));      // a trailing entry from C
-    REQUIRE(rearBogie(l, {3, 0, 1, 20}, 50));  // found by walking back into the switch from C
-    REQUIRE(l.pieces()[0].state == 0);
-    // Front on the root's stub, rear in the switch: walking back into the root follows the state.
-    requireAt(rearBogie(l, {1, 1, 0, 20}, 50), 0, 1, 0, 70);
-    REQUIRE(l.pieces()[0].state == 0);
-}
-
 TEST_CASE("a bogie already on a switch keeps its path when the switch is thrown") {
     Layout l = switchWithStubs(1);
     Locomotive loco{{0, 0, 2, 60}, 300};  // both bogies on the switch, on A -> C
@@ -468,17 +436,6 @@ TEST_CASE("a bogie already on a switch keeps its path when the switch is thrown"
     step(l, loco, 0.1, 50);
     requireAt(loco.front, 0, 0, 2, 90);
     requireAt(rearBogie(l, loco.front, 50), 0, 0, 2, 40);
-}
-
-TEST_CASE("a step that runs off the track throws no switch") {
-    Layout l(testCatalog());
-    int sw = l.placeAt("TS", 0, 0, 0, 0);
-    l.placeAttached("S100", 0, JointRef{sw, 2});  // only C is connected: A is a free end
-    Locomotive loco{{1, 1, 0, 2}, 3000};  // 2 + 300 mm runs through the switch and off its root
-    step(l, loco, 0.1, 0);
-    requireAt(loco.front, 1, 1, 0, 2);
-    REQUIRE(loco.speed == 0);
-    REQUIRE(l.pieces()[0].state == 0);
 }
 
 TEST_CASE("a locomotive running onto a buffer stop stops with its front bogie short of the joint") {

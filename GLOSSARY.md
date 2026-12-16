@@ -61,10 +61,10 @@ One line or arc of a path.
 On a switch, the root is the joint where its paths split (joint A); a branch is any other joint (B, C, …) together with the path from the root to it.
 
 **Facing entry** / **Trailing entry**:
-A bogie entering a switch through its root (facing: it follows the switch's state), or through a branch (trailing: the switch is thrown to that branch).
+A bogie entering a switch through its root (facing: it follows the switch's state), or through a branch (trailing: it passes through to the root and the switch keeps its state, as with a spring switch).
 
 **Throw**:
-To change a switch's state: by the player, or by a trailing entry.
+To change a switch's state. Only the player throws.
 _Avoid_: Toggle, set, flip
 
 **Drive box**:
