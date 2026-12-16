@@ -1,0 +1,15 @@
+// The double slip of double-slip.json with the locomotive coming from the south-west, into joint C:
+// in crossing (state 0) it runs C -> D, in branch-off (state 1) C -> B.
+// Lengths in mm, angles in degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [900, 400],
+  "pieces": [
+    {"id": "start", "type": "6101", "at": [150, 100, 18]},
+    {"id": "slip", "type": "6164", "attach": {"joint": "C"}},
+    {"id": "east", "type": "6101", "attach": {"to": {"piece": "slip", "joint": "B"}}},
+    {"id": "west", "type": "6101", "attach": {"to": {"piece": "slip", "joint": "A"}}},
+    {"id": "north-east", "type": "6101", "attach": {"to": {"piece": "slip", "joint": "D"}}}
+  ],
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
+}

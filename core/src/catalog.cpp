@@ -84,6 +84,50 @@ PieceType threeWayPoint(const char* id, double length, double radius, double deg
     return t;
 }
 
+// A path turned half a turn about `centre`.
+Path reflected(Path path, Vec2 centre) {
+    auto flip = [centre](Vec2 p) { return Vec2{2 * centre.x - p.x, 2 * centre.y - p.y}; };
+    for (Segment& g : path.segments) {
+        if (g.kind == Segment::Kind::Arc) {
+            g.centre = flip(g.centre);
+            g.startAngle += kPi;
+        } else {
+            g.from = flip(g.from);
+            g.to = flip(g.to);
+        }
+    }
+    return path;
+}
+
+// A left double slip: a straight A -> B of `length` mm, crossed at its middle by a straight
+// C -> D of `diagonal` mm at `degrees`, and a slip path at each acute corner. A -> D is an arc
+// tangent to the straight at A followed by a straight along the diagonal into D; C -> B is that
+// turned half a turn about the centre. State 0 is the crossing (A <-> B, C <-> D), state 1 the
+// branch-off (A <-> D, C <-> B). It has no root. One drive box, at the middle on D's side.
+PieceType doubleSlip(const char* id, double length, double diagonal, double degrees) {
+    const double sweep = degrees * kPi / 180.0;
+    const Vec2 along{std::cos(sweep), std::sin(sweep)};
+    const Vec2 centre{length / 2, 0};
+    const Vec2 c{centre.x - diagonal / 2 * along.x, -diagonal / 2 * along.y};
+    const Vec2 d{centre.x + diagonal / 2 * along.x, diagonal / 2 * along.y};
+    // The arc and the straight close on D: R sin + l cos = Dx and R (1 - cos) + l sin = Dy.
+    const double radius = (d.x * along.y - d.y * along.x) / (1 - along.x);
+    const Vec2 arcEnd{radius * along.y, radius * (1 - along.x)};
+    const Path slip{{Segment::arc({0, radius}, radius, -kPi / 2, sweep), Segment::line(arcEnd, d)}};
+    PieceType t;
+    t.id = id;
+    t.joints = {{{0, 0}, kPi}, {{length, 0}, 0}, {c, kPi + sweep}, {d, sweep}};
+    t.addPath(0, 1, Path::line({0, 0}, {length, 0}));
+    t.addPath(2, 3, Path::line(c, d));
+    t.addPath(0, 3, slip);
+    t.addPath(1, 2, reflected(slip, centre));
+    t.states = {State{{1, 0, 3, 2}}, State{{3, 2, 1, 0}}};
+    t.stateNames = {"crossing", "branch"};
+    // 40 mm from the straight: at 37 the box would touch the A -> D route's ballast.
+    t.driveBoxes = {DriveBox{{centre.x, 40}, 0, -1, 40}};
+    return t;
+}
+
 // A dead end: one joint and no path, so it can't be entered. Only its look has a length.
 PieceType bufferStop(const char* id, double stubLength) {
     PieceType t;
@@ -107,6 +151,7 @@ Catalog fleischmannCatalog() {
                         standardPoint("6170", 200, 647, 18, 1),
                         standardPoint("6171", 200, 647, 18, -1),
                         threeWayPoint("6157", 200, 647, 18),
+                        doubleSlip("6164", 200, 210, 18),
                         bufferStop("6116", 50)})
         c[t.id] = t;
     return c;
