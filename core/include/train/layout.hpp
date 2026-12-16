@@ -72,9 +72,9 @@ private:
     std::vector<PlacedPiece> pieces_;
 };
 
-// The switches' state dump lines: switch_<id>=<branch>, one per placed piece with more than one
-// state, each ending in '\n'. <branch> is the joint its root (A) currently leads to; <id> is the
-// piece's id, or its index when it has none.
+// The switches' state dump lines: switch_<id>=<state>, one per placed piece with more than one
+// state, each ending in '\n'. <state> is the piece type's name for the state, or else the joint its
+// root (A) currently leads to; <id> is the piece's id, or its index when it has none.
 std::string describeSwitches(const Layout& layout);
 
 }  // namespace train

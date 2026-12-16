@@ -127,3 +127,102 @@ TEST_CASE("the 6157's drive boxes are on both sides, the left one selecting C, t
     REQUIRE(requestThrow(l, {point, 1}, std::nullopt, 100));
     REQUIRE(l.pieces()[point].state == 2);
 }
+
+// Joints and crossing paths from the spec: C and D are 105 mm from the centre (100, 0) at 18
+// degrees. The slip A -> D is an arc of radius 100 / tan 9 and a 5 mm straight, which closes on D.
+TEST_CASE("the 6164 is a double slip: two crossing paths and two slip paths") {
+    const PieceType t = fleischmannCatalog().at("6164");
+    constexpr Vec2 kC{0.13906582805086, -32.44678422031};
+    constexpr Vec2 kD{199.86093417194914, 32.44678422031};
+    constexpr double kRadius = 631.37515146750431;
+    REQUIRE(t.joints.size() == 4);
+    requireJoint(t.joints[0], {0, 0}, kPi);
+    requireJoint(t.joints[1], {200, 0}, 0);
+    requireJoint(t.joints[2], kC, kPi + k18);
+    requireJoint(t.joints[3], kD, k18);
+    requirePath(t, 0, 1, 200);
+    requirePath(t, 2, 3, 210);
+    requireNear(t.paths.at({2, 3}).pointAt(0.5), {100, 0});
+    requirePath(t, 0, 3, kRadius * k18 + 5);
+    requirePath(t, 2, 1, kRadius * k18 + 5);
+
+    const Path& ad = t.paths.at({0, 3});
+    REQUIRE(ad.segments.size() == 2);
+    REQUIRE(ad.segments[0].kind == Segment::Kind::Arc);
+    REQUIRE_THAT(ad.segments[0].radius, WithinAbs(kRadius, kTolerance));
+    REQUIRE(ad.segments[1].kind == Segment::Kind::Line);
+    REQUIRE_THAT(ad.segments[1].length(), WithinAbs(5, kTolerance));
+    const Path& cb = t.paths.at({2, 1});
+    REQUIRE(cb.segments.size() == 2);
+    REQUIRE(cb.segments[0].kind == Segment::Kind::Line);
+    REQUIRE(cb.segments[1].kind == Segment::Kind::Arc);
+
+    // C -> B is A -> D reflected through the centre, and no path has a kink or a gap.
+    for (double f : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+        const Vec2 p = ad.pointAt(f), q = cb.pointAt(1 - f);
+        requireNear(q, {200 - p.x, -p.y});
+    }
+    for (const auto& [key, path] : t.paths) {
+        for (size_t i = 1; i < path.segments.size(); ++i) {
+            requireNear(path.segments[i - 1].pointAt(1), path.segments[i].pointAt(0));
+            requireSameAngle(path.segments[i - 1].headingAt(1), path.segments[i].headingAt(0));
+        }
+    }
+}
+
+// State 0 is the crossing (A <-> B, C <-> D), state 1 the branch-off (A <-> D, C <-> B).
+TEST_CASE("a bogie entering the 6164 takes the state's path from every joint and throws nothing") {
+    constexpr int kExits[2][4] = {{1, 0, 3, 2}, {3, 2, 1, 0}};
+    for (int state : {0, 1}) {
+        for (int entry = 0; entry < 4; ++entry) {
+            Layout l(fleischmannCatalog());
+            const int slip = l.placeAt("6164", 0, 0, 0, state);
+            const int before = l.placeAttached("6101", 1, JointRef{slip, entry});
+            const int exit = kExits[state][entry];
+            const int after = l.placeAttached("6101", 0, JointRef{slip, exit});
+            // From the far end of the 6101 before, 100 mm into the slip and on into the one after.
+            const auto inside = walk(l, {before, 0, 1, 0}, 300);
+            REQUIRE(inside);
+            REQUIRE(inside->piece == slip);
+            REQUIRE(inside->entry == entry);
+            REQUIRE(inside->exit == exit);
+            const auto beyond = walk(l, *inside, 150);
+            REQUIRE(beyond);
+            REQUIRE(beyond->piece == after);
+            REQUIRE(l.pieces()[slip].state == state);
+        }
+    }
+}
+
+TEST_CASE("the 6164's drive box is at the middle on the D side and each click flips the state") {
+    Layout l(fleischmannCatalog());
+    const int slip = l.placeAt("6164", 0, 0, 0);
+    const int before = l.placeAttached("6101", 1, JointRef{slip, 0});
+    l.placeAttached("6101", 0, JointRef{slip, 3});  // D: where A leads once thrown
+    const auto box = driveBoxPose(l, slip);
+    REQUIRE(box);
+    requireNear(box->centre, {100, 40});
+    requireSameAngle(box->angle, 0);
+    requireNear(box->towardTrack, {0, -1});
+    REQUIRE_FALSE(driveBoxPose(l, {slip, 1}));
+    requireNear(*driveKnob(l, slip), {100, 40 - kDriveKnobOffset});  // crossing: toward the track
+    REQUIRE(requestThrow(l, slip, std::nullopt, 100));
+    REQUIRE(l.pieces()[slip].state == 1);
+    requireNear(*driveKnob(l, slip), {100, 40 + kDriveKnobOffset});
+
+    // Refused with either bogie on it: the front just in, then the rear still in.
+    for (double front : {250.0, 450.0}) {
+        const Locomotive loco{*walk(l, {before, 0, 1, 0}, front), 0};
+        REQUIRE_FALSE(requestThrow(l, slip, loco, 100));
+        REQUIRE(l.pieces()[slip].state == 1);
+    }
+    REQUIRE(requestThrow(l, slip, std::nullopt, 100));
+    REQUIRE(l.pieces()[slip].state == 0);
+}
+
+TEST_CASE("the switch dump calls the 6164's states crossing and branch") {
+    Layout l(fleischmannCatalog());
+    l.placeAt("6164", 0, 0, 0, 0, "slip");
+    l.placeAt("6164", 0, 500, 0, 1);
+    REQUIRE(describeSwitches(l) == "switch_slip=crossing\nswitch_1=branch\n");
+}
