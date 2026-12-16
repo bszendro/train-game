@@ -55,7 +55,7 @@ inline PieceType makeTS() {
     PieceType t = makeSW();
     t.id = "TS";
     t.states = {State{{1, 0, 0}}, State{{2, 0, 0}}};
-    t.driveBox = DriveBox{{50, -30}, 0, 1};
+    t.driveBox = DriveBox{{50, -30}, 0, 1, 30};
     return t;
 }
 
@@ -63,7 +63,7 @@ inline PieceType makeTS() {
 inline PieceType makeTSm() {
     PieceType t = makeTS();
     t.id = "TSm";
-    t.driveBox = DriveBox{{50, 30}, 0, -1};
+    t.driveBox = DriveBox{{50, 30}, 0, -1, 30};
     return t;
 }
 

@@ -1,0 +1,18 @@
+// A 6170 with a 6171 on its branch, every route ending dead, with a 6114 and a 6138. The 6170's
+// drive box is flipped to its branch side. Switch state 0 = B, 1 = C. Lengths in mm, angles in
+// degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [1200, 400],
+  "pieces": [
+    {"id": "start", "type": "6101", "at": [50, 150, 0]},
+    {"type": "6101"},
+    {"id": "sw-a", "type": "6170", "flipDriveBox": true},
+    {"type": "6114"},
+    {"type": "6101"},
+    {"id": "sw-b", "type": "6171", "attach": {"to": {"piece": "sw-a", "joint": "C"}}},
+    {"type": "6138", "attach": {"joint": "B", "to": {"piece": "sw-b", "joint": "B"}}},
+    {"type": "6101", "attach": {"to": {"piece": "sw-b", "joint": "C"}}}
+  ],
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
+}
