@@ -25,6 +25,10 @@ struct PlacedPiece {
     std::vector<std::optional<JointRef>> connections;  // one slot per joint
 };
 
+// A point, or a whole path, of the piece's local frame in world coordinates.
+Vec2 toWorld(const PlacedPiece& piece, Vec2 local);
+Path toWorld(const PlacedPiece& piece, Path local);
+
 struct JointPose {
     Vec2 pos;
     double angle;  // outward direction, world

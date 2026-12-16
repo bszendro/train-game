@@ -394,8 +394,8 @@ TEST_CASE("an entry from either branch of a switch leads to the root in either s
     }
 }
 
-TEST_CASE("a trailing entry from the branch the switch is not set to throws it") {
-    Layout l = switchWithStubs(0);  // set to B
+TEST_CASE("a trailing entry from the branch the switch does not lead to throws it") {
+    Layout l = switchWithStubs(0);  // in state B
     Locomotive loco{{3, 1, 0, 90}, 300};  // on C's stub, heading for the switch
     step(l, loco, 0.1, 50);
     requireAt(loco.front, 0, 2, 0, 20);
@@ -403,7 +403,7 @@ TEST_CASE("a trailing entry from the branch the switch is not set to throws it")
 }
 
 TEST_CASE("backing up, the leading rear bogie throws the switch by a trailing entry") {
-    Layout l = switchWithStubs(0);  // set to B
+    Layout l = switchWithStubs(0);  // in state B
     // On C's stub facing away from the switch: the rear bogie is 10 mm from it, the front 60.
     Locomotive loco{{3, 0, 1, 60}, -300};
     step(l, loco, 0.1, 50);
@@ -411,8 +411,8 @@ TEST_CASE("backing up, the leading rear bogie throws the switch by a trailing en
     REQUIRE(l.pieces()[0].state == 1);
 }
 
-TEST_CASE("a trailing entry from the branch the switch is already set to changes nothing") {
-    Layout l = switchWithStubs(1);  // set to C
+TEST_CASE("a trailing entry from the branch the switch already leads to changes nothing") {
+    Layout l = switchWithStubs(1);  // in state C
     Locomotive loco{{3, 1, 0, 90}, 300};
     step(l, loco, 0.1, 50);
     requireAt(loco.front, 0, 2, 0, 20);
@@ -452,7 +452,7 @@ TEST_CASE("the following bogie takes the same path through a switch the leading 
 }
 
 TEST_CASE("walking and finding the rear bogie never throw a switch") {
-    Layout l = switchWithStubs(0);  // set to B
+    Layout l = switchWithStubs(0);  // in state B
     REQUIRE(walk(l, {3, 1, 0, 90}, 40));      // a trailing entry from C
     REQUIRE(rearBogie(l, {3, 0, 1, 20}, 50));  // found by walking back into the switch from C
     REQUIRE(l.pieces()[0].state == 0);

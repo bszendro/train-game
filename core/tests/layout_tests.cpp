@@ -121,3 +121,15 @@ TEST_CASE("the switch dump has one line per switch, by id or else index, naming 
     l.placeAt("TS", 0, 200, 0, 1);
     REQUIRE(describeSwitches(l) == "switch_west=B\nswitch_2=C\n");
 }
+
+TEST_CASE("a placed piece's local points and paths map into the world by its pose") {
+    PlacedPiece p;
+    p.pos = {100, 200};
+    p.angle = pi / 2;
+    requireNear(toWorld(p, Vec2{10, 5}), {95, 210});
+    const Path path = toWorld(p, makeLC().paths.at({0, 1}));  // a line, then an arc
+    requireNear(path.pointAt(0), {100, 200});
+    requireNear(path.pointAt(1), {0, 350});  // local (150, 100)
+    requireSameAngle(path.headingAt(0), pi / 2);
+    requireSameAngle(path.headingAt(1), pi);
+}

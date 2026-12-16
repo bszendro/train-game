@@ -14,6 +14,9 @@ namespace train {
 // "Can't enter here": the route of an entry joint in a state that doesn't allow entering.
 inline constexpr int kDeadEnd = -1;
 
+// Joint A: on a switch, the root.
+inline constexpr int kRootJoint = 0;
+
 struct Joint {
     Vec2 pos;
     double angle;  // outward direction, radians
@@ -75,6 +78,11 @@ struct PieceType {
     // Adds the path and its reverse.
     void addPath(int entry, int exit, const Path& path);
 };
+
+// The joint the root leads to in `state`: on a switch, the state's branch.
+inline int branchOf(const PieceType& type, int state) {
+    return type.states.at(state).route.at(kRootJoint);
+}
 
 using Catalog = std::map<std::string, PieceType>;
 

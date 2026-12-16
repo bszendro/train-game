@@ -105,6 +105,12 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bog
             if (!catalog.count(type)) throw LayoutError("unknown piece type '" + type + "'");
             std::string id = p.value("id", "");
             if (!id.empty() && ids.count(id)) throw LayoutError("duplicate id '" + id + "'");
+            if (p.contains("state") && !p["state"].is_number_integer()) {
+                std::string name =
+                    id.empty() ? std::to_string(layout.pieces().size()) : "'" + id + "'";
+                throw LayoutError("state " + p["state"].dump() + " of piece " + name + " (" + type +
+                                  ") is not an integer");
+            }
             int state = p.value("state", 0);
             if (p.contains("at") && p.contains("attach"))
                 throw LayoutError("piece '" + type + "' has both 'at' and 'attach'");

@@ -246,3 +246,10 @@ TEST_CASE("a state outside the piece type's states fails, naming the piece") {
     requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "SW", "state": 2})"),
                      "unknown state 2 of piece 1 (SW)");
 }
+
+TEST_CASE("a state that isn't an integer fails, naming the piece") {
+    requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": 1.5, "at": [0, 0, 0]})"),
+                     "state 1.5 of piece 'x' (SW) is not an integer");
+    requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "SW", "state": true})"),
+                     "state true of piece 1 (SW) is not an integer");
+}

@@ -8,11 +8,9 @@ std::optional<DriveBoxPose> driveBoxPose(const Layout& layout, int piece) {
     const auto& box = layout.typeOf(piece).driveBox;
     if (!box) return std::nullopt;
     const PlacedPiece& p = layout.pieces()[piece];
-    const double c = std::cos(p.angle), s = std::sin(p.angle);
     const double angle = p.angle + box->angle;
     return DriveBoxPose{
-        {p.pos.x + c * box->centre.x - s * box->centre.y,
-         p.pos.y + s * box->centre.x + c * box->centre.y},
+        toWorld(p, box->centre),
         angle,
         {-std::sin(angle) * box->trackSide, std::cos(angle) * box->trackSide}};
 }

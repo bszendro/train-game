@@ -529,13 +529,12 @@ int main(int argc, char** argv) {
             drawMenu(state, mapFile, focusStart, running);
         if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
         if (state.screen == Screen::Game && state.map) {
-            ImDrawList* bg = ImGui::GetBackgroundDrawList();
-            float density = SDL_GetWindowPixelDensity(window);
-            drawTrack(bg, state.map->layout, state.camera.centre, io.DisplaySize, density);
-            drawDriveBoxes(bg, state.map->layout, state.camera.centre, io.DisplaySize, density);
+            const DrawTarget target{ImGui::GetBackgroundDrawList(), state.camera.centre,
+                                    io.DisplaySize, SDL_GetWindowPixelDensity(window)};
+            drawTrack(target, state.map->layout);
+            drawDriveBoxes(target, state.map->layout);
             if (state.loco)
-                drawLocomotive(bg, state.map->layout, state.camera.centre, io.DisplaySize, density,
-                               *state.loco, train::kBogieSpacing);
+                drawLocomotive(target, state.map->layout, *state.loco, train::kBogieSpacing);
         }
         ImGui::Render();
         // On a HiDPI display the renderer works in pixels and ImGui in points: the backend

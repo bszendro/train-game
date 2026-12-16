@@ -40,11 +40,18 @@ constexpr ImU32 kBodyColour = IM_COL32(150, 30, 30, 255);
 constexpr ImU32 kOutlineColour = IM_COL32(20, 20, 20, 255);
 constexpr ImU32 kCabColour = IM_COL32(200, 70, 60, 255);
 
-struct View {
+// The draw target, with world points mapped to the screen.
+struct Canvas {
     ImDrawList* dl;
     Vec2 centre;
     ImVec2 half;
     float minStroke;  // 1 px in points
+
+    explicit Canvas(const DrawTarget& t)
+        : dl(t.drawList),
+          centre(t.viewCentre),
+          half(t.displaySize.x * 0.5f, t.displaySize.y * 0.5f),
+          minStroke(1.0f / t.pixelsPerPoint) {}
 
     ImVec2 toScreen(Vec2 p) const {
         return ImVec2(half.x + static_cast<float>(p.x - centre.x),
@@ -53,27 +60,8 @@ struct View {
     float stroke(float w) const { return std::max(w, minStroke); }
 };
 
-Vec2 transform(const train::PlacedPiece& p, Vec2 v) {
-    double c = std::cos(p.angle), s = std::sin(p.angle);
-    return {p.pos.x + c * v.x - s * v.y, p.pos.y + s * v.x + c * v.y};
-}
-
-// The path of a placed piece in world coordinates.
-Path toWorld(const train::PlacedPiece& piece, Path path) {
-    for (Segment& g : path.segments) {
-        if (g.kind == Segment::Kind::Arc) {
-            g.centre = transform(piece, g.centre);
-            g.startAngle += piece.angle;
-        } else {
-            g.from = transform(piece, g.from);
-            g.to = transform(piece, g.to);
-        }
-    }
-    return path;
-}
-
 // Strokes every segment of the path, offset sideways by `offset` mm (left of travel positive).
-void strokePath(const View& v, const Path& path, float offset, float width, ImU32 col) {
+void strokePath(const Canvas& v, const Path& path, float offset, float width, ImU32 col) {
     for (const Segment& g : path.segments) {
         if (g.kind == Segment::Kind::Arc) {
             double sgn = g.sweep < 0 ? -1 : 1;
@@ -94,7 +82,7 @@ void strokePath(const View& v, const Path& path, float offset, float width, ImU3
 }
 
 // Filled rectangle centred at `c`, `along` mm long in direction `dir`, `across` mm wide.
-void fillRect(const View& v, Vec2 c, Vec2 dir, float along, float across, ImU32 col) {
+void fillRect(const Canvas& v, Vec2 c, Vec2 dir, float along, float across, ImU32 col) {
     Vec2 n{-dir.y, dir.x};
     double a = along * 0.5, b = across * 0.5;
     auto corner = [&](double sa, double sb) {
@@ -103,21 +91,16 @@ void fillRect(const View& v, Vec2 c, Vec2 dir, float along, float across, ImU32 
     v.dl->AddQuadFilled(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), col);
 }
 
-View makeView(ImDrawList* dl, Vec2 viewCentre, ImVec2 displaySize, float pixelsPerPoint) {
-    return {dl, viewCentre, {displaySize.x * 0.5f, displaySize.y * 0.5f},
-            1.0f / pixelsPerPoint};
-}
-
 // The paths of each placed piece in world coordinates, each path once, from its lower joint (on
 // a switch, the root).
 template <typename F>
-void forEachPiecePaths(const Layout& layout, F&& f) {
+void forEachPieceWithPaths(const Layout& layout, F&& f) {
     const auto& pieces = layout.pieces();
     std::vector<Path> paths;
     for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
         paths.clear();
         for (const auto& [key, path] : layout.typeOf(i).paths) {
-            if (key.first < key.second) paths.push_back(toWorld(pieces[i], path));
+            if (key.first < key.second) paths.push_back(train::toWorld(pieces[i], path));
         }
         if (!paths.empty()) f(paths);
     }
@@ -125,39 +108,38 @@ void forEachPiecePaths(const Layout& layout, F&& f) {
 
 template <typename F>
 void forEachPath(const Layout& layout, F&& f) {
-    forEachPiecePaths(layout, [&](const std::vector<Path>& paths) {
+    forEachPieceWithPaths(layout, [&](const std::vector<Path>& paths) {
         for (const Path& path : paths) f(path);
     });
 }
 
 }  // namespace
 
-void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
-               float pixelsPerPoint) {
-    View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
+void drawTrack(const DrawTarget& target, const Layout& layout) {
+    const Canvas v(target);
 
-    forEachPath(layout, [&](const Path& w) { strokePath(v, w, 0, kBallastWidth, kBallast); });
+    forEachPath(layout, [&](const Path& path) { strokePath(v, path, 0, kBallastWidth, kBallast); });
 
     // Sleepers are spaced from the start of each path, at one pitch per piece: a switch's routes
     // share their root, so there their sleepers coincide and look like one track.
-    forEachPiecePaths(layout, [&](const std::vector<Path>& paths) {
+    forEachPieceWithPaths(layout, [&](const std::vector<Path>& paths) {
         double shortest = paths.front().length();
-        for (const Path& w : paths) shortest = std::min(shortest, w.length());
+        for (const Path& path : paths) shortest = std::min(shortest, path.length());
         const double pitch = shortest / std::max(1.0, std::floor(shortest / kSleeperPitch));
-        for (const Path& w : paths) {
-            const double length = w.length();
+        for (const Path& path : paths) {
+            const double length = path.length();
             for (int i = 0; (i + 0.5) * pitch < length; ++i) {
                 double t = (i + 0.5) * pitch / length;
-                double h = w.headingAt(t);
-                fillRect(v, w.pointAt(t), {std::cos(h), std::sin(h)}, kSleeperAlong,
+                double h = path.headingAt(t);
+                fillRect(v, path.pointAt(t), {std::cos(h), std::sin(h)}, kSleeperAlong,
                          kSleeperAcross, kSleeper);
             }
         }
     });
 
-    forEachPath(layout, [&](const Path& w) {
-        strokePath(v, w, kRailOffset, kRailWidth, kRail);
-        strokePath(v, w, -kRailOffset, kRailWidth, kRail);
+    forEachPath(layout, [&](const Path& path) {
+        strokePath(v, path, kRailOffset, kRailWidth, kRail);
+        strokePath(v, path, -kRailOffset, kRailWidth, kRail);
     });
 
     // One rail joiner per rail for each connected joint pair, drawn once.
@@ -177,9 +159,8 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 dis
     }
 }
 
-void drawDriveBoxes(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
-                    float pixelsPerPoint) {
-    View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
+void drawDriveBoxes(const DrawTarget& target, const Layout& layout) {
+    const Canvas v(target);
     for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
         const auto box = train::driveBoxPose(layout, i);
         if (!box) continue;
@@ -191,11 +172,11 @@ void drawDriveBoxes(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec
     }
 }
 
-void drawLocomotive(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
-                    float pixelsPerPoint, const train::Locomotive& loco, double bogieSpacing) {
+void drawLocomotive(const DrawTarget& target, const Layout& layout, const train::Locomotive& loco,
+                    double bogieSpacing) {
     auto rear = train::rearBogie(layout, loco.front, bogieSpacing);
     if (rear) {
-        View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
+        const Canvas v(target);
         train::Pose body = train::bodyPose(train::poseAt(layout, *rear).pos,
                                            train::poseAt(layout, loco.front).pos);
         Vec2 dir{std::cos(body.heading), std::sin(body.heading)};

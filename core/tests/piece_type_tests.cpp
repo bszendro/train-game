@@ -87,3 +87,8 @@ TEST_CASE("a state's route says where an entry joint leads, or that it can't be 
     REQUIRE(sw.states[1].route[0] == 2);
     REQUIRE(sw.states[1].route[1] == kDeadEnd);
 }
+
+TEST_CASE("the branch a state leads to is where it routes the root") {
+    REQUIRE(branchOf(makeTS(), 0) == 1);
+    REQUIRE(branchOf(makeTS(), 1) == 2);
+}

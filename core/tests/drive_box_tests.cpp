@@ -10,20 +10,32 @@ using namespace train;
 using namespace train::testing;
 constexpr double pi = std::numbers::pi;
 
-// The box is 50 x 14 mm: at TS's (50, -30) it spans x in [25, 75], y in [-37, -23].
+namespace {
+
+constexpr double kHalfLength = kDriveBoxLength / 2;
+constexpr double kHalfWidth = kDriveBoxWidth / 2;
+constexpr double kSlack = 3;
+constexpr double kEps = 0.1;
+// How far from the box centre a click still hits, along and across the box.
+constexpr double kReachAlong = kHalfLength + kSlack;
+constexpr double kReachAcross = kHalfWidth + kSlack;
+
+}  // namespace
+
+// TS's box is centred on (50, -30), its long side along x.
 TEST_CASE("a point on a switch's drive box, or within the slack, hits that switch") {
     Layout l(testCatalog());
     l.placeAt("S100", 0, 200, 0);
     int sw = l.placeAt("TS", 0, 0, 0);
-    REQUIRE(driveBoxAt(l, {50, -30}, 3) == sw);
-    REQUIRE(driveBoxAt(l, {77.9, -30}, 3) == sw);   // past the end, inside the slack
-    REQUIRE(driveBoxAt(l, {50, -20.1}, 3) == sw);   // track side
-    REQUIRE(driveBoxAt(l, {22.1, -39.9}, 3) == sw);  // corner
-    REQUIRE_FALSE(driveBoxAt(l, {78.1, -30}, 3));
-    REQUIRE_FALSE(driveBoxAt(l, {50, -19.9}, 3));
-    REQUIRE_FALSE(driveBoxAt(l, {50, -40.1}, 3));
-    REQUIRE_FALSE(driveBoxAt(l, {50, 0}, 3));  // the track itself
-    REQUIRE_FALSE(driveBoxAt(l, {50, 170}, 3));  // beside a plain piece
+    const double x = 50, y = -30, in = -kEps, out = kEps;
+    REQUIRE(driveBoxAt(l, {x, y}, kSlack) == sw);
+    REQUIRE(driveBoxAt(l, {x + kReachAlong + in, y}, kSlack) == sw);   // past the end, in the slack
+    REQUIRE(driveBoxAt(l, {x, y + kReachAcross + in}, kSlack) == sw);  // track side
+    REQUIRE(driveBoxAt(l, {x - kReachAlong - in, y - kReachAcross - in}, kSlack) == sw);  // corner
+    REQUIRE_FALSE(driveBoxAt(l, {x + kReachAlong + out, y}, kSlack));
+    REQUIRE_FALSE(driveBoxAt(l, {x, y + kReachAcross + out}, kSlack));
+    REQUIRE_FALSE(driveBoxAt(l, {x, y - kReachAcross - out}, kSlack));
+    REQUIRE_FALSE(driveBoxAt(l, {x, 200 + y}, kSlack));  // beside a plain piece
 }
 
 TEST_CASE("the drive box turns and moves with its placed switch, on either side of it") {
@@ -35,10 +47,10 @@ TEST_CASE("the drive box turns and moves with its placed switch, on either side 
     requireNear(driveBoxPose(l, left)->towardTrack, {-1, 0});
     requireNear(driveBoxPose(l, right)->centre, {450, 170});
     requireNear(driveBoxPose(l, right)->towardTrack, {0, 1});
-    REQUIRE(driveBoxAt(l, {130, 277}, 3) == left);      // the long side now runs along y
-    REQUIRE_FALSE(driveBoxAt(l, {157, 250}, 3));        // where it would be unrotated
-    REQUIRE(driveBoxAt(l, {423, 170}, 3) == right);
-    REQUIRE_FALSE(driveBoxAt(l, {450, 230}, 3));        // the unmirrored side
+    REQUIRE(driveBoxAt(l, {130, 250 + kReachAlong - kEps}, kSlack) == left);  // long side along y
+    REQUIRE_FALSE(driveBoxAt(l, {130 + kReachAlong - kEps, 250}, kSlack));  // if it were unrotated
+    REQUIRE(driveBoxAt(l, {450 - kReachAlong + kEps, 170}, kSlack) == right);
+    REQUIRE_FALSE(driveBoxAt(l, {450, 230}, kSlack));  // the unmirrored side
 }
 
 namespace {
@@ -60,7 +72,7 @@ Locomotive locoAt(const Layout& l, int piece, double s) {
 
 }  // namespace
 
-TEST_CASE("a throw request flips a free switch between B and C") {
+TEST_CASE("a throw request throws a free switch from B to C and back") {
     Layout l = switchLine();
     REQUIRE(requestThrow(l, 1, std::nullopt, kSpacing));
     REQUIRE(l.pieces()[1].state == 1);
@@ -80,7 +92,7 @@ TEST_CASE("a throw request is refused while either bogie is on the switch") {
 TEST_CASE("after a trailing entry throws a switch, a request is refused while the rear bogie is on it") {
     Layout l = switchLine();
     l.placeAttached("S100", 0, JointRef{1, 2});  // piece 3, on C
-    Locomotive loco{*enterAt(l, 3, 1, 50), 10};  // towards the switch, set to B
+    Locomotive loco{*enterAt(l, 3, 1, 50), 10};  // towards the switch, which is in state B
     while (loco.front.piece != 0 && loco.speed != 0) step(l, loco, 0.1, kSpacing);
     REQUIRE(loco.front.piece == 0);
     REQUIRE(rearBogie(l, loco.front, kSpacing)->piece == 1);

@@ -5,6 +5,24 @@
 
 namespace train {
 
+Vec2 toWorld(const PlacedPiece& piece, Vec2 local) {
+    const double c = std::cos(piece.angle), s = std::sin(piece.angle);
+    return {piece.pos.x + c * local.x - s * local.y, piece.pos.y + s * local.x + c * local.y};
+}
+
+Path toWorld(const PlacedPiece& piece, Path local) {
+    for (Segment& g : local.segments) {
+        if (g.kind == Segment::Kind::Arc) {
+            g.centre = toWorld(piece, g.centre);
+            g.startAngle += piece.angle;
+        } else {
+            g.from = toWorld(piece, g.from);
+            g.to = toWorld(piece, g.to);
+        }
+    }
+    return local;
+}
+
 const PieceType& Layout::typeNamed(const std::string& typeId) const {
     auto it = catalog_.find(typeId);
     if (it == catalog_.end()) throw LayoutError("unknown piece type '" + typeId + "'");
@@ -22,9 +40,7 @@ JointPose Layout::jointPose(JointRef j) const {
     checkJoint(j);
     const PlacedPiece& p = pieces_[j.piece];
     const Joint& lj = typeOf(j.piece).joints[j.joint];
-    double c = std::cos(p.angle), s = std::sin(p.angle);
-    return {{p.pos.x + c * lj.pos.x - s * lj.pos.y, p.pos.y + s * lj.pos.x + c * lj.pos.y},
-            p.angle + lj.angle};
+    return {toWorld(p, lj.pos), p.angle + lj.angle};
 }
 
 int Layout::placeAt(const std::string& typeId, double x, double y, double angle, int state,
@@ -94,9 +110,8 @@ std::string describeSwitches(const Layout& layout) {
     std::string out;
     const auto& pieces = layout.pieces();
     for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
-        const auto& states = layout.typeOf(i).states;
-        if (states.size() < 2) continue;
-        const int branch = states[pieces[i].state].route[0];
+        if (layout.typeOf(i).states.size() < 2) continue;
+        const int branch = branchOf(layout.typeOf(i), pieces[i].state);
         out += "switch_" + (pieces[i].id.empty() ? std::to_string(i) : pieces[i].id) + "=" +
                static_cast<char>('A' + branch) + "\n";
     }

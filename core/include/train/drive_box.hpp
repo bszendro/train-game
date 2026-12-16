@@ -30,8 +30,8 @@ std::optional<Vec2> driveKnob(const Layout& layout, int piece);
 // The switch whose drive box, grown by `slack` on every side, holds `point`.
 std::optional<int> driveBoxAt(const Layout& layout, Vec2 point, double slack);
 
-// The player's throw: flips the switch to its other state and returns true. Refused, changing
-// nothing, while either bogie of the locomotive is on it, and for a piece that isn't a switch.
+// The player's throw: throws the switch to its other state and returns true. Refused,
+// changing nothing, while either bogie of the locomotive is on it, and for a piece that isn't a switch.
 bool requestThrow(Layout& layout, int piece, const std::optional<Locomotive>& loco, double spacing);
 
 }  // namespace train

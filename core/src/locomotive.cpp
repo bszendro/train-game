@@ -17,28 +17,23 @@ const Path* findPath(const Layout& layout, int piece, int entry, int exit) {
     return it == paths.end() ? nullptr : &it->second;
 }
 
-Vec2 toWorld(const PlacedPiece& p, Vec2 v) {
-    double c = std::cos(p.angle), s = std::sin(p.angle);
-    return {p.pos.x + c * v.x - s * v.y, p.pos.y + s * v.x + c * v.y};
-}
-
 // A switch's state before it was thrown.
 struct Thrown {
     int piece;
     int state;
 };
 
-// A trailing entry: a bogie entering through a branch (any joint but the root, joint 0) throws
+// A trailing entry: a bogie entering through a branch (any joint but the root) throws
 // the switch to the state whose route from the root leads to that joint. Which state that is
 // comes from the routes; piece types carry no extra data for it. A branch that can't be entered
 // in the current state stays shut.
 void throwTo(Layout& layout, int piece, int entry, std::vector<Thrown>& thrown) {
-    if (entry == 0 || routeOf(layout, piece, entry) == kDeadEnd) return;
-    const auto& states = layout.typeOf(piece).states;
+    if (entry == kRootJoint || routeOf(layout, piece, entry) == kDeadEnd) return;
+    const PieceType& type = layout.typeOf(piece);
     const int current = layout.pieces()[piece].state;
-    if (states[current].route[0] == entry) return;
-    for (int s = 0; s < static_cast<int>(states.size()); ++s) {
-        if (states[s].route[0] != entry) continue;
+    if (branchOf(type, current) == entry) return;
+    for (int s = 0; s < static_cast<int>(type.states.size()); ++s) {
+        if (branchOf(type, s) != entry) continue;
         thrown.push_back({piece, current});
         layout.setState(piece, s);
         return;

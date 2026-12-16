@@ -18,7 +18,7 @@ ctest --preset headless
 
 ## 3. Test with test data, not the catalog
 
-Tests check the code that works with piece types, never the Fleischmann catalog's values. Build layouts from the shared **test catalog** (`S100` straight, `C90` curve r = 100 turning left, `SW` fake two-state piece with a "can't enter" route), passed to the loader and Layout in place of the built-in catalog. Values that are tuning constants in the game (bogie spacing, pan speeds) are parameters in tests, so retuning breaks no test.
+Tests check the code that works with piece types, never the Fleischmann catalog's values. Build layouts from the shared **test catalog** (`S100` straight, `C90` curve r = 100 turning left, `LC` a line then an arc in one path, `SW` fake two-state piece with a "can't enter" route, `TS` fake switch routed like the real ones, with a drive box, `TSm` its mirror image), passed to the loader and Layout in place of the built-in catalog. Values that are tuning constants in the game (bogie spacing, pan speeds) are parameters in tests, so retuning breaks no test.
 
 Loader tests use small inline JSON strings written with the test catalog. Shipped `gamemaps/*.json` files are covered by app checks only.
 
