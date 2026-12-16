@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Trailing entry throws the switch), 04 (Drive box: drawn and clicked)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Outer loop as in the plan (each end 6125, 6125, 6127, 6122, switch on its C branch, 6125; rows 10 × 6101), inner loop (each end 6120, 6120, 6122, 6122, 6120, switch on its B branch; rows 10 × 6101), right end outer 6175 / inner 6174, left end outer 6174 / inner 6175, crossover connections outer switch B ↔ inner switch C
 - [x] Switch ids `sw-right-outer`, `sw-right-inner`, `sw-left-outer`, `sw-left-inner`; initial states: right outer C, left outer **B**, both inner B
@@ -13,8 +13,12 @@
 - [x] `size` recomputed: equal green margin on all sides, drive boxes and ballast clear of the edge
 - [x] `testing-log/` records for a full headless pass: the locomotive laps the outer loop; the first pass through the left end flips `switch_sw-left-outer` from B to C; clicking the right outer box (at B) sends it over the crossover onto the inner loop; clicking the left inner and left outer boxes brings it back; screenshots of both crossovers opened and checked, including the outer loop's gap
 - [x] `docs/host-build.md` smoke checklist gains: click a drive box, see the knob move and the train change loops; a click while the train is on the switch does nothing
-- [ ] The user is asked to run the smoke checklist on macOS; any warning or failure gets its own follow-up ticket
+- [x] The user is asked to run the smoke checklist on macOS; any warning or failure gets its own follow-up ticket
 
 ## Comments
 
-Built in 9ef127f and 91300ea; checks in `testing-log/070`, `071`. Outer-loop gap: 13.106 mm. Waiting for the macOS smoke checklist (`docs/host-build.md`) to be run.
+Built in 9ef127f and 91300ea; checks in `testing-log/070`, `071`. Outer-loop gap: 13.106 mm. macOS smoke check (`docs/host-build.md`), run by the user: no issues found.
+
+## Answer
+
+Resolved. `gamemaps/default.json` holds the two loops with crossovers.
