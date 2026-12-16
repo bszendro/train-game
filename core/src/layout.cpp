@@ -113,10 +113,10 @@ std::string describeSwitches(const Layout& layout) {
         if (layout.typeOf(i).states.size() < 2) continue;
         const PieceType& type = layout.typeOf(i);
         const int state = pieces[i].state;
+        const std::string& stateName = type.states.at(state).name;
         const std::string name =
-            type.stateNames.empty()
-                ? std::string(1, static_cast<char>('A' + branchOf(type, state)))
-                : type.stateNames.at(state);
+            stateName.empty() ? std::string(1, static_cast<char>('A' + branchOf(type, state)))
+                              : stateName;
         out += "switch_" + (pieces[i].id.empty() ? std::to_string(i) : pieces[i].id) + "=" + name +
                "\n";
     }

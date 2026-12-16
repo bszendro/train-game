@@ -1,6 +1,7 @@
 #pragma once
 // A switch's drive box in the world: the player throws the switch by clicking it. World mm.
 #include <optional>
+#include <vector>
 
 #include "train/locomotive.hpp"
 
@@ -17,9 +18,12 @@ inline constexpr double kDriveKnobOffset = 3.0;  // from the box centre, across 
 struct DriveBoxRef {
     int piece;
     int box;
-    DriveBoxRef(int pieceIndex, int boxIndex = 0) : piece(pieceIndex), box(boxIndex) {}
+    explicit DriveBoxRef(int pieceIndex, int boxIndex = 0) : piece(pieceIndex), box(boxIndex) {}
     bool operator==(const DriveBoxRef&) const = default;
 };
+
+// Every drive box of the layout, in piece order, then box order.
+std::vector<DriveBoxRef> driveBoxRefs(const Layout& layout);
 
 // A placed switch's drive box: its centre, the direction of its long side and the unit vector
 // from the box towards the track.

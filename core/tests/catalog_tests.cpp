@@ -55,7 +55,7 @@ TEST_CASE("the 6138 is an R647 curve of 18 degrees") {
     requirePath(t, 0, 1, kArcLength);
 }
 
-TEST_CASE("the 6170 is a left point: 200 mm straight to B, a 6138 to C") {
+TEST_CASE("the 6170 is a left switch: 200 mm straight to B, a 6138 to C") {
     const PieceType t = fleischmannCatalog().at("6170");
     REQUIRE(t.joints.size() == 3);
     requireJoint(t.joints[0], {0, 0}, kPi);
@@ -82,22 +82,22 @@ TEST_CASE("the 6171 is the 6170's mirror image") {
 }
 
 // The box is beside the root half, 37 mm from the straight on the side away from the branch.
-TEST_CASE("a standard point's drive box is away from its branch, with the knob toward it in B") {
+TEST_CASE("a standard switch's drive box is away from its branch, with the knob toward it in B") {
     for (const auto& [type, side] : {std::pair{"6170", -1.0}, std::pair{"6171", 1.0}}) {
         Layout l(fleischmannCatalog());
-        const int point = l.placeAt(type, 0, 0, 0);
-        const auto box = driveBoxPose(l, point);
+        const int sw = l.placeAt(type, 0, 0, 0);
+        const auto box = driveBoxPose(l, DriveBoxRef{sw});
         REQUIRE(box);
         requireNear(box->centre, {60, side * 37});
         requireSameAngle(box->angle, 0);
         requireNear(box->towardTrack, {0, -side});
-        requireNear(*driveKnob(l, point), {60, side * (37 - kDriveKnobOffset)});
-        l.setState(point, 1);
-        requireNear(*driveKnob(l, point), {60, side * (37 + kDriveKnobOffset)});
+        requireNear(*driveKnob(l, DriveBoxRef{sw}), {60, side * (37 - kDriveKnobOffset)});
+        l.setState(sw, 1);
+        requireNear(*driveKnob(l, DriveBoxRef{sw}), {60, side * (37 + kDriveKnobOffset)});
     }
 }
 
-TEST_CASE("the 6157 is a three-way point: straight to B, a 6138 left to C and right to D") {
+TEST_CASE("the 6157 is a three-way switch: straight to B, a 6138 left to C and right to D") {
     const PieceType t = fleischmannCatalog().at("6157");
     REQUIRE(t.joints.size() == 4);
     requireJoint(t.joints[0], {0, 0}, kPi);
@@ -116,16 +116,16 @@ TEST_CASE("the 6157 is a three-way point: straight to B, a 6138 left to C and ri
 // One box beside the root half on each side, mirror images; the left one selects the left branch.
 TEST_CASE("the 6157's drive boxes are on both sides, the left one selecting C, the right one D") {
     Layout l(fleischmannCatalog());
-    const int point = l.placeAt("6157", 0, 0, 0);
-    requireNear(driveBoxPose(l, {point, 0})->centre, {60, 37});
-    requireNear(driveBoxPose(l, {point, 0})->towardTrack, {0, -1});
-    requireNear(driveBoxPose(l, {point, 1})->centre, {60, -37});
-    requireNear(driveBoxPose(l, {point, 1})->towardTrack, {0, 1});
-    REQUIRE_FALSE(driveBoxPose(l, {point, 2}));
-    REQUIRE(requestThrow(l, {point, 0}, std::nullopt, 100));
-    REQUIRE(l.pieces()[point].state == 1);
-    REQUIRE(requestThrow(l, {point, 1}, std::nullopt, 100));
-    REQUIRE(l.pieces()[point].state == 2);
+    const int sw = l.placeAt("6157", 0, 0, 0);
+    requireNear(driveBoxPose(l, DriveBoxRef{sw, 0})->centre, {60, 37});
+    requireNear(driveBoxPose(l, DriveBoxRef{sw, 0})->towardTrack, {0, -1});
+    requireNear(driveBoxPose(l, DriveBoxRef{sw, 1})->centre, {60, -37});
+    requireNear(driveBoxPose(l, DriveBoxRef{sw, 1})->towardTrack, {0, 1});
+    REQUIRE_FALSE(driveBoxPose(l, DriveBoxRef{sw, 2}));
+    REQUIRE(requestThrow(l, DriveBoxRef{sw, 0}, std::nullopt, 100));
+    REQUIRE(l.pieces()[sw].state == 1);
+    REQUIRE(requestThrow(l, DriveBoxRef{sw, 1}, std::nullopt, 100));
+    REQUIRE(l.pieces()[sw].state == 2);
 }
 
 // Joints and crossing paths from the spec: C and D are 105 mm from the centre (100, 0) at 18
@@ -199,24 +199,25 @@ TEST_CASE("the 6164's drive box is at the middle on the D side and each click fl
     const int slip = l.placeAt("6164", 0, 0, 0);
     const int before = l.placeAttached("6101", 1, JointRef{slip, 0});
     l.placeAttached("6101", 0, JointRef{slip, 3});  // D: where A leads once thrown
-    const auto box = driveBoxPose(l, slip);
+    const auto box = driveBoxPose(l, DriveBoxRef{slip});
     REQUIRE(box);
     requireNear(box->centre, {100, 40});
     requireSameAngle(box->angle, 0);
     requireNear(box->towardTrack, {0, -1});
-    REQUIRE_FALSE(driveBoxPose(l, {slip, 1}));
-    requireNear(*driveKnob(l, slip), {100, 40 - kDriveKnobOffset});  // crossing: toward the track
-    REQUIRE(requestThrow(l, slip, std::nullopt, 100));
+    REQUIRE_FALSE(driveBoxPose(l, DriveBoxRef{slip, 1}));
+    // Crossing: toward the track.
+    requireNear(*driveKnob(l, DriveBoxRef{slip}), {100, 40 - kDriveKnobOffset});
+    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt, 100));
     REQUIRE(l.pieces()[slip].state == 1);
-    requireNear(*driveKnob(l, slip), {100, 40 + kDriveKnobOffset});
+    requireNear(*driveKnob(l, DriveBoxRef{slip}), {100, 40 + kDriveKnobOffset});
 
     // Refused with either bogie on it: the front just in, then the rear still in.
     for (double front : {250.0, 450.0}) {
         const Locomotive loco{*walk(l, {before, 0, 1, 0}, front), 0};
-        REQUIRE_FALSE(requestThrow(l, slip, loco, 100));
+        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{slip}, loco, 100));
         REQUIRE(l.pieces()[slip].state == 1);
     }
-    REQUIRE(requestThrow(l, slip, std::nullopt, 100));
+    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt, 100));
     REQUIRE(l.pieces()[slip].state == 0);
 }
 
