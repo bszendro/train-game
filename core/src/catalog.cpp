@@ -53,6 +53,16 @@ PieceType curvedSwitch(const char* id, double radius, double degrees, double lea
     return t;
 }
 
+// A dead end: one joint and no path, so it can't be entered. Only its look has a length.
+PieceType bufferStop(const char* id, double stubLength) {
+    PieceType t;
+    t.id = id;
+    t.joints = {{{0, 0}, kPi}};
+    t.states = {State{{kDeadEnd}}};
+    t.stubLength = stubLength;
+    return t;
+}
+
 }  // namespace
 
 Catalog fleischmannCatalog() {
@@ -61,7 +71,8 @@ Catalog fleischmannCatalog() {
                         curve("6120", 356.5, 36), curve("6122", 356.5, 18),
                         curve("6125", 420, 36), curve("6127", 420, 18),
                         curvedSwitch("6174", 356.5, 36, 63.5, 1),
-                        curvedSwitch("6175", 356.5, 36, 63.5, -1)})
+                        curvedSwitch("6175", 356.5, 36, 63.5, -1),
+                        bufferStop("6116", 50)})
         c[t.id] = t;
     return c;
 }
