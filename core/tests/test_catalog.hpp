@@ -1,5 +1,5 @@
 #pragma once
-// The shared test catalog: S100, C90, LC (line then arc) and the fake switches SW, TS and TSm. Round numbers, written by hand.
+// The shared test catalog: S100, C90, LC (line then arc) the fake switches SW, TS and TSm, and the buffer stop BS. Round numbers, written by hand.
 #include <numbers>
 
 #include "train/piece_type.hpp"
@@ -67,9 +67,18 @@ inline PieceType makeTSm() {
     return t;
 }
 
+// Fake buffer stop: one joint, no path, so it can't be entered.
+inline PieceType makeBS() {
+    PieceType t;
+    t.id = "BS";
+    t.joints = {{{0, 0}, std::numbers::pi}};
+    t.states = {State{{kDeadEnd}}};
+    return t;
+}
+
 inline Catalog testCatalog() {
     Catalog c;
-    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm()}) c[t.id] = t;
+    for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm(), makeBS()}) c[t.id] = t;
     return c;
 }
 

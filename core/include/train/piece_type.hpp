@@ -74,6 +74,9 @@ struct PieceType {
     std::map<std::pair<int, int>, Path> paths;  // (entry, exit); reverses are always present
     std::vector<State> states;
     std::optional<DriveBox> driveBox;  // switches only
+    // Look of a piece with no path (a buffer stop): mm of track drawn from joint A into the
+    // piece, ending in a bumper beam. 0 = none.
+    double stubLength = 0;
 
     // Adds the path and its reverse.
     void addPath(int entry, int exit, const Path& path);

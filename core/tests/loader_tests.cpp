@@ -253,3 +253,16 @@ TEST_CASE("a state that isn't an integer fails, naming the piece") {
     requireLoadError(withPieces(R"({"type": "S100", "at": [0, 0, 0]}, {"type": "SW", "state": true})"),
                      "state true of piece 1 (SW) is not an integer");
 }
+
+TEST_CASE("a buffer stop loads and connects, and the train can't start on it") {
+    const std::string pieces = R"({"id": "a", "type": "S100", "at": [0, 0, 0]},
+                                  {"id": "stop", "type": "BS"})";
+    LoadResult r = loadGameMap(withPieces(pieces), testCatalog());
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[0].connections[1] == JointRef{1, 0});
+    requireNear(r.map->layout.jointPose({1, 0}).pos, {100, 0});
+    requireLoadError(
+        withPieces(pieces,
+                   R"(, "train": {"start": {"piece": "stop", "entry": "A", "distance": 0}})"),
+        "can't be entered");
+}

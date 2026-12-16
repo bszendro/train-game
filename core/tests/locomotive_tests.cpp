@@ -437,3 +437,25 @@ TEST_CASE("a bogie already on a switch keeps its path when the switch is thrown"
     requireAt(loco.front, 0, 0, 2, 90);
     requireAt(rearBogie(l, loco.front, 50), 0, 0, 2, 40);
 }
+
+TEST_CASE("a locomotive running onto a buffer stop stops with its front bogie short of the joint") {
+    Layout l(testCatalog());
+    l.placeAt("S100", 0, 0, 0);
+    l.placeAttached("BS");  // its joint at (100, 0)
+    Locomotive loco{{0, 0, 1, 80}, 300};
+    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60, 50);
+    REQUIRE(loco.speed == 0);
+    requireAt(loco.front, 0, 0, 1, 100);  // 80 + 4 * 5 mm: exactly at the joint
+    REQUIRE_FALSE(walk(l, loco.front, 1));
+    REQUIRE_FALSE(enterAt(l, 1, 0, 0));
+}
+
+TEST_CASE("a locomotive backing onto a buffer stop stops when its rear bogie reaches it") {
+    Layout l(testCatalog());
+    l.placeAt("S100", 0, 0, 0);
+    l.placeAttached("BS", 0, JointRef{0, 0});  // behind the chain's start
+    Locomotive loco{{0, 0, 1, 70}, -300};      // rear bogie 20 mm from the joint
+    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60, 50);
+    REQUIRE(loco.speed == 0);
+    requireAt(loco.front, 0, 0, 1, 50);
+}

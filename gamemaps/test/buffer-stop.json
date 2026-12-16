@@ -1,0 +1,12 @@
+// A straight run into a buffer stop 6116: two 6101 straights, the locomotive driving east.
+// Lengths in mm, angles in degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [800, 600],
+  "pieces": [
+    {"id": "start", "type": "6101", "at": [175, 300, 0]},
+    {"id": "run", "type": "6101"},
+    {"id": "stop", "type": "6116"}
+  ],
+  "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
+}
