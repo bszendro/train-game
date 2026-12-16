@@ -43,7 +43,8 @@ std::optional<BogiePos> enterAt(const Layout& layout, int piece, int entry, doub
 Pose poseAt(const Layout& layout, const BogiePos& pos);
 
 // Moves by a signed distance (forward positive), across any number of pieces. The state is
-// read only when a bogie enters a piece. nullopt = off the track.
+// read only when a bogie enters a piece, and never changed: walk only computes a position, so
+// throwing switches is left to step. nullopt = off the track.
 std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance);
 
 // The rear bogie: the front bogie walked back by `spacing`.
@@ -57,9 +58,10 @@ struct Locomotive {
     double speed = 0;  // mm/s, signed
 };
 
-// One frame: the front bogie moves speed * min(dt, kMaxDt). If either bogie would be off the
-// track the front bogie stays where it was and the speed becomes 0.
-void step(const Layout& layout, Locomotive& loco, double dt, double spacing);
+// One frame: the front bogie moves speed * min(dt, kMaxDt). A bogie that enters a switch through
+// a branch (a trailing entry) throws it to that branch. If either bogie would be off the track
+// the front bogie stays where it was, no switch is thrown and the speed becomes 0.
+void step(Layout& layout, Locomotive& loco, double dt, double spacing);
 
 // The locomotive's state dump lines (loco_* for the front bogie, rear_x/rear_y when the rear
 // bogie is on the track), each ending in '\n'; numbers have 3 decimals, heading in degrees.

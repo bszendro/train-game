@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <vector>
 
 namespace train {
 
@@ -19,6 +20,63 @@ const Path* findPath(const Layout& layout, int piece, int entry, int exit) {
 Vec2 toWorld(const PlacedPiece& p, Vec2 v) {
     double c = std::cos(p.angle), s = std::sin(p.angle);
     return {p.pos.x + c * v.x - s * v.y, p.pos.y + s * v.x + c * v.y};
+}
+
+// A switch's state before it was thrown.
+struct Thrown {
+    int piece;
+    int state;
+};
+
+// A trailing entry: a bogie entering through a branch (any joint but the root, joint 0) throws
+// the switch to the state whose route from the root leads to that joint. Which state that is
+// comes from the routes; piece types carry no extra data for it. A branch that can't be entered
+// in the current state stays shut.
+void throwTo(Layout& layout, int piece, int entry, std::vector<Thrown>& thrown) {
+    if (entry == 0 || routeOf(layout, piece, entry) == kDeadEnd) return;
+    const auto& states = layout.typeOf(piece).states;
+    const int current = layout.pieces()[piece].state;
+    if (states[current].route[0] == entry) return;
+    for (int s = 0; s < static_cast<int>(states.size()); ++s) {
+        if (states[s].route[0] != entry) continue;
+        thrown.push_back({piece, current});
+        layout.setState(piece, s);
+        return;
+    }
+}
+
+// walk, calling enter(piece, joint) for each piece entered, before its route is read.
+template <class Enter>
+std::optional<BogiePos> walkEntering(const Layout& layout, BogiePos pos, double distance,
+                                     Enter enter) {
+    auto len = pathLength(layout, pos.piece, pos.entry, pos.exit);
+    if (!len) return std::nullopt;
+    pos.s += distance;
+    // A closed loop of zero-length paths would never use up the distance: after more
+    // zero-length hops in a row than there are pieces, treat it as off the track.
+    int emptyHops = 0;
+    while (pos.s > *len || pos.s < 0) {
+        const bool forward = pos.s > *len;
+        const double remainder = forward ? pos.s - *len : -pos.s;
+        const int leaving = forward ? pos.exit : pos.entry;
+        const auto& link = layout.pieces()[pos.piece].connections[leaving];
+        if (!link) return std::nullopt;  // an unconnected joint
+        const int j = link->joint;
+        enter(link->piece, j);
+        const int x = routeOf(layout, link->piece, j);
+        if (x == kDeadEnd) return std::nullopt;  // can't enter here
+        if (forward) {
+            pos = {link->piece, j, x, remainder};
+        } else {
+            pos = {link->piece, x, j, 0};  // s set below from the (X, J) path length
+        }
+        len = pathLength(layout, pos.piece, pos.entry, pos.exit);
+        if (!len) return std::nullopt;
+        if (!forward) pos.s = *len - remainder;
+        emptyHops = *len > 0 ? 0 : emptyHops + 1;
+        if (emptyHops > static_cast<int>(layout.pieces().size())) return std::nullopt;
+    }
+    return pos;
 }
 
 }  // namespace
@@ -54,33 +112,7 @@ Pose poseAt(const Layout& layout, const BogiePos& pos) {
 }
 
 std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance) {
-    auto len = pathLength(layout, pos.piece, pos.entry, pos.exit);
-    if (!len) return std::nullopt;
-    pos.s += distance;
-    // A closed loop of zero-length paths would never use up the distance: after more
-    // zero-length hops in a row than there are pieces, treat it as off the track.
-    int emptyHops = 0;
-    while (pos.s > *len || pos.s < 0) {
-        const bool forward = pos.s > *len;
-        const double remainder = forward ? pos.s - *len : -pos.s;
-        const int leaving = forward ? pos.exit : pos.entry;
-        const auto& link = layout.pieces()[pos.piece].connections[leaving];
-        if (!link) return std::nullopt;  // an unconnected joint
-        const int j = link->joint;
-        const int x = routeOf(layout, link->piece, j);
-        if (x == kDeadEnd) return std::nullopt;  // can't enter here
-        if (forward) {
-            pos = {link->piece, j, x, remainder};
-        } else {
-            pos = {link->piece, x, j, 0};  // s set below from the (X, J) path length
-        }
-        len = pathLength(layout, pos.piece, pos.entry, pos.exit);
-        if (!len) return std::nullopt;
-        if (!forward) pos.s = *len - remainder;
-        emptyHops = *len > 0 ? 0 : emptyHops + 1;
-        if (emptyHops > static_cast<int>(layout.pieces().size())) return std::nullopt;
-    }
-    return pos;
+    return walkEntering(layout, pos, distance, [](int, int) {});
 }
 
 std::optional<BogiePos> rearBogie(const Layout& layout, const BogiePos& front, double spacing) {
@@ -92,12 +124,22 @@ Pose bodyPose(Vec2 rear, Vec2 front) {
             std::atan2(front.y - rear.y, front.x - rear.x)};
 }
 
-void step(const Layout& layout, Locomotive& loco, double dt, double spacing) {
+void step(Layout& layout, Locomotive& loco, double dt, double spacing) {
     dt = std::clamp(dt, 0.0, kMaxDt);
-    auto front = walk(layout, loco.front, loco.speed * dt);
+    std::vector<Thrown> thrown;
+    const auto throwing = [&](int piece, int joint) { throwTo(layout, piece, joint, thrown); };
+    const double distance = loco.speed * dt;
+    const auto rear = rearBogie(layout, loco.front, spacing);  // before anything is thrown
+    // Either bogie throws what it enters. Backing up, the rear bogie leads, so it goes first; it
+    // is walked here only for its throws, the new rear position is computed from the front.
+    if (distance < 0 && rear) walkEntering(layout, *rear, distance, throwing);
+    auto front = walkEntering(layout, loco.front, distance, throwing);
+    if (distance >= 0 && rear) walkEntering(layout, *rear, distance, throwing);
     if (front && rearBogie(layout, *front, spacing)) {
         loco.front = *front;
     } else {
+        for (auto it = thrown.rbegin(); it != thrown.rend(); ++it)
+            layout.setState(it->piece, it->state);
         loco.speed = 0;
     }
 }

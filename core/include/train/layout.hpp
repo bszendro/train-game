@@ -47,6 +47,8 @@ public:
     int placeAttached(const std::string& typeId, int joint = 0,
                       std::optional<JointRef> to = std::nullopt, int state = 0,
                       std::string id = "");
+    // `state` must be one of the piece type's states.
+    void setState(int piece, int state) { pieces_.at(piece).state = state; }
     // Mutual connection; throws LayoutError if a joint is unknown or already connected.
     void connect(JointRef a, JointRef b);
 
