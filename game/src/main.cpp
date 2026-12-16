@@ -18,6 +18,7 @@
 #include "train/app.hpp"
 #include "train/camera.hpp"
 #include "train/catalog.hpp"
+#include "train/drive_box.hpp"
 #include "train/gamemap.hpp"
 #include "train/locomotive.hpp"
 #include "train/script.hpp"
@@ -211,6 +212,28 @@ void pushKey(SDL_Keycode key, bool down) {
     SDL_PushEvent(&e);
 }
 
+// A left click at a window point: the pointer moves there (ImGui takes the position from motion
+// events), then the button goes down and up.
+void pushClick(float x, float y) {
+    SDL_Event move{};
+    move.type = SDL_EVENT_MOUSE_MOTION;
+    move.motion.windowID = g_windowId;
+    move.motion.x = x;
+    move.motion.y = y;
+    SDL_PushEvent(&move);
+    for (bool down : {true, false}) {
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        e.button.windowID = g_windowId;
+        e.button.button = SDL_BUTTON_LEFT;
+        e.button.down = down;
+        e.button.clicks = 1;
+        e.button.x = x;
+        e.button.y = y;
+        SDL_PushEvent(&e);
+    }
+}
+
 // Loads the GameMap file. On failure the error popup opens over the menu.
 bool loadMap(const std::string& file, State& state) {
     train::LoadResult r = train::loadGameMapFile(file, train::fleischmannCatalog());
@@ -332,6 +355,8 @@ public:
                 e.wheel.x = static_cast<float>(sc->dx);
                 e.wheel.y = static_cast<float>(sc->dy);
                 SDL_PushEvent(&e);
+            } else if (const auto* cl = std::get_if<train::Click>(&c)) {
+                pushClick(static_cast<float>(cl->x), static_cast<float>(cl->y));
             } else if (const auto* shot = std::get_if<train::Shot>(&c)) {
                 if (!saveShot(renderer, *shot, state)) return false;
             } else if (const auto* d = std::get_if<train::Dump>(&c)) {
@@ -451,6 +476,14 @@ int main(int argc, char** argv) {
                     train::panByWheel(state.camera, event.wheel.x, event.wheel.y, shift,
                                       cameraSettings, state.map->size, view);
                 }
+                if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                    event.button.button == SDL_BUTTON_LEFT) {
+                    const train::Vec2 world = train::screenToWorld(
+                        state.camera, {event.button.x, event.button.y}, view);
+                    train::Layout& layout = state.map->layout;
+                    if (const auto piece = train::driveBoxAt(layout, world, train::kDriveBoxSlack))
+                        train::requestThrow(layout, *piece, state.loco, train::kBogieSpacing);
+                }
             }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
                 !event.key.repeat && state.screen == Screen::Game) {
@@ -499,6 +532,7 @@ int main(int argc, char** argv) {
             ImDrawList* bg = ImGui::GetBackgroundDrawList();
             float density = SDL_GetWindowPixelDensity(window);
             drawTrack(bg, state.map->layout, state.camera.centre, io.DisplaySize, density);
+            drawDriveBoxes(bg, state.map->layout, state.camera.centre, io.DisplaySize, density);
             if (state.loco)
                 drawLocomotive(bg, state.map->layout, state.camera.centre, io.DisplaySize, density,
                                *state.loco, train::kBogieSpacing);

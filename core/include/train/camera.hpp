@@ -43,6 +43,9 @@ void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& se
 void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSettings& settings,
                 Vec2 map, Vec2 view);
 
+// The world point shown at window point `point` (points from the top left, y down).
+Vec2 screenToWorld(const Camera& camera, Vec2 point, Vec2 view);
+
 // The state dump lines camera_x / camera_y (3 decimals), each ending in '\n'.
 std::string describe(const Camera& camera);
 

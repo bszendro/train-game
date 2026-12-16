@@ -80,6 +80,16 @@ std::optional<Command> parseCommand(const std::vector<std::string>& words, std::
         }
         return Scroll{*dx, *dy};
     }
+    if (name == "click") {
+        if (!needArgs(2)) return std::nullopt;
+        auto x = parseNumber(words[1]);
+        auto y = parseNumber(words[2]);
+        if (!x || !y) {
+            error = "'click' needs two numbers, got '" + words[1] + "' '" + words[2] + "'";
+            return std::nullopt;
+        }
+        return Click{*x, *y};
+    }
     if (name == "shot") {
         if (args != 1 && args != 5) {
             error = "'shot' takes a file and optionally x y w h, got " + std::to_string(args) +

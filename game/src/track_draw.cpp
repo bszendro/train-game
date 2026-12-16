@@ -4,6 +4,8 @@
 #include <cmath>
 #include <vector>
 
+#include "train/drive_box.hpp"
+
 namespace {
 
 using train::Layout;
@@ -24,6 +26,9 @@ constexpr ImU32 kBallast = IM_COL32(138, 128, 112, 255);
 constexpr ImU32 kSleeper = IM_COL32(78, 56, 40, 255);
 constexpr ImU32 kRail = IM_COL32(200, 200, 205, 255);
 constexpr ImU32 kJoiner = IM_COL32(60, 60, 64, 255);
+
+constexpr ImU32 kDriveBoxColour = IM_COL32(170, 170, 172, 255);
+constexpr ImU32 kKnobColour = IM_COL32(20, 20, 20, 255);
 
 constexpr float kBodyLength = 190.0f;
 constexpr float kBodyWidth = 36.0f;
@@ -169,6 +174,20 @@ void drawTrack(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 dis
                 fillRect(v, c, dir, kJoinerAlong, kJoinerAcross, kJoiner);
             }
         }
+    }
+}
+
+void drawDriveBoxes(ImDrawList* dl, const Layout& layout, Vec2 viewCentre, ImVec2 displaySize,
+                    float pixelsPerPoint) {
+    View v = makeView(dl, viewCentre, displaySize, pixelsPerPoint);
+    for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
+        const auto box = train::driveBoxPose(layout, i);
+        if (!box) continue;
+        const Vec2 dir{std::cos(box->angle), std::sin(box->angle)};
+        fillRect(v, box->centre, dir, train::kDriveBoxLength, train::kDriveBoxWidth,
+                 kDriveBoxColour);
+        fillRect(v, *train::driveKnob(layout, i), dir, train::kDriveKnobSize,
+                 train::kDriveKnobSize, kKnobColour);
     }
 }
 

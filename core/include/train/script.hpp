@@ -14,11 +14,12 @@ struct Key { std::string name; };      // press and release
 struct KeyDown { std::string name; };
 struct KeyUp { std::string name; };
 struct Scroll { double dx; double dy; };
+struct Click { double x; double y; };  // left button, window points
 struct Region { int x; int y; int w; int h; };
 struct Shot { std::string file; std::optional<Region> region; };
 struct Dump { std::string file; };
 
-using Command = std::variant<Wait, Key, KeyDown, KeyUp, Scroll, Shot, Dump>;
+using Command = std::variant<Wait, Key, KeyDown, KeyUp, Scroll, Click, Shot, Dump>;
 
 struct ParseResult {
     std::vector<Command> commands;

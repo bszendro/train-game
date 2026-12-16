@@ -8,6 +8,10 @@
 void drawTrack(ImDrawList* dl, const train::Layout& layout, train::Vec2 viewCentre,
                ImVec2 displaySize, float pixelsPerPoint);
 
+// Draws each switch's drive box and knob, over the track and under the locomotive.
+void drawDriveBoxes(ImDrawList* dl, const train::Layout& layout, train::Vec2 viewCentre,
+                    ImVec2 displaySize, float pixelsPerPoint);
+
 // Draws the locomotive over the track, its rear bogie `bogieSpacing` behind the front one;
 // draws nothing if the rear bogie is off the track.
 void drawLocomotive(ImDrawList* dl, const train::Layout& layout, train::Vec2 viewCentre,

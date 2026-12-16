@@ -31,7 +31,8 @@ add_library(train_core STATIC
   core/src/layout.cpp
   core/src/locomotive.cpp
   core/src/gamemap.cpp
-  core/src/catalog.cpp)
+  core/src/catalog.cpp
+  core/src/drive_box.cpp)
 target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(train_core PUBLIC core/include)
 train_target_warnings(train_core)
@@ -39,6 +40,7 @@ train_target_warnings(train_core)
 # Unit tests: link only train_core + Catch2.
 add_executable(core_tests
   core/tests/camera_tests.cpp
+  core/tests/drive_box_tests.cpp
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp
   core/tests/locomotive_tests.cpp

@@ -2,6 +2,7 @@
 // Piece types: joints (stored, not derived), paths keyed (entry, exit), per-state routes.
 // World units mm, y up, angles in radians CCW. Piece-local frame: joint A at the origin.
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,11 +57,20 @@ struct State {
     std::vector<int> route;  // per entry joint: exit joint, or kDeadEnd
 };
 
+// Where a switch's drive box sits in the piece's local frame: its centre, the direction of its
+// long side, and which side of that direction the track is on (+1 left, -1 right).
+struct DriveBox {
+    Vec2 centre;
+    double angle = 0;  // radians
+    double trackSide = 1;
+};
+
 struct PieceType {
     std::string id;
     std::vector<Joint> joints;
     std::map<std::pair<int, int>, Path> paths;  // (entry, exit); reverses are always present
     std::vector<State> states;
+    std::optional<DriveBox> driveBox;  // switches only
 
     // Adds the path and its reverse.
     void addPath(int entry, int exit, const Path& path);

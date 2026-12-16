@@ -68,6 +68,10 @@ void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSe
     clampCamera(camera, map, view, dx != 0 || dy != 0);
 }
 
+Vec2 screenToWorld(const Camera& camera, Vec2 point, Vec2 view) {
+    return {camera.centre.x + point.x - view.x * 0.5, camera.centre.y - (point.y - view.y * 0.5)};
+}
+
 std::string describe(const Camera& camera) {
     char buf[96];
     std::snprintf(buf, sizeof buf, "camera_x=%.3f\ncamera_y=%.3f\n", camera.centre.x,

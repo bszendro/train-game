@@ -29,6 +29,7 @@ SDL_VIDEO_DRIVER=offscreen SDL_RENDER_DRIVER=software \
   - `key K`: press and release a key, using SDL key names (`Return`, `Escape`, …; `LShift` and `RShift` for the Shift keys, since SDL's names have a space).
   - `keydown K` / `keyup K`: press or release a key on its own, to hold it over several frames (e.g. `keydown Right; wait 60; keyup Right` pans the camera 1000 pt).
   - `scroll dx dy`: inject a mouse-wheel / trackpad scroll event (fractional units; 1 unit = 40 pt of panning).
+  - `click x y`: a left click at window point (x, y), from the top left. On the game screen it throws the switch whose drive box is there. The world point shown at (x, y) is (`camera_x` + x − width/2, `camera_y` − (y − height/2)).
   - `shot file.png [x y w h]`: save the frame (or a region) as PNG, plus the state dump as `file.txt` beside it.
   - `dump file.txt`: save the state dump only.
 
