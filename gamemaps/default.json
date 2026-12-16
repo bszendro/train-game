@@ -1,11 +1,14 @@
-// Outer loop of Gleisplan.jpg without switches (all-R2 variant): 2000 mm straights
-// (10 x 6101) top and bottom, each end 6125, 6125, 6127, 6127, 6125, 6125 (180 degrees).
-// Centreline 2840 x 840 mm. Lengths in mm, angles in degrees (CCW, y up).
+// The two loops of Gleisplan.jpg, joined at each end by a 6174/6175 crossover; the plan's station
+// pieces on the inner loop are plain straights. The crossovers and the inner loop close exactly; the
+// outer loop misses closing by about 13.1 mm, left as one jump at the bottom left.
+// The locomotive runs clockwise on the outer loop. Switch state 0 = B, 1 = C.
+// Lengths in mm, angles in degrees (CCW, y up).
 {
   "format": 1,
-  "size": [2950, 950],
+  "size": [2950, 959.02],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [475, 55, 0]},
+    // Outer loop, built counter-clockwise: bottom row, left to right.
+    {"id": "start", "type": "6101", "at": [481.553, 55, 0]},
     {"type": "6101"},
     {"type": "6101"},
     {"type": "6101"},
@@ -15,12 +18,44 @@
     {"type": "6101"},
     {"type": "6101"},
     {"type": "6101"},
+
+    // Right end, bottom to top.
+    {"type": "6125"},
+    {"id": "sw-right-outer", "type": "6175", "state": 1, "attach": {"joint": "C"}},
+    {"type": "6122"},
+    {"type": "6127"},
+    {"type": "6125"},
+    {"type": "6125"},
+
+    // Top row, right to left.
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"id": "top-left", "type": "6101"},
+
+    // Left end, top to bottom. The closing connection (to 'start') holds the loop's one gap.
     {"type": "6125"},
     {"type": "6125"},
     {"type": "6127"},
-    {"type": "6127"},
-    {"type": "6125"},
-    {"type": "6125"},
+    {"type": "6122"},
+    {"id": "sw-left-outer", "type": "6174"},
+    {"id": "outer-last", "type": "6125", "attach": {"to": {"piece": "sw-left-outer", "joint": "C"}}},
+
+    // Inner loop, from the right crossover (outer switch B <-> inner switch C): right end upwards.
+    {"id": "sw-right-inner", "type": "6174", "attach": {"joint": "C", "to": {"piece": "sw-right-outer", "joint": "B"}}},
+    {"type": "6120", "attach": {"to": {"piece": "sw-right-inner", "joint": "B"}}},
+    {"type": "6122"},
+    {"type": "6122"},
+    {"type": "6120"},
+    {"type": "6120"},
+
+    // Top row.
     {"type": "6101"},
     {"type": "6101"},
     {"type": "6101"},
@@ -31,15 +66,31 @@
     {"type": "6101"},
     {"type": "6101"},
     {"type": "6101"},
-    {"type": "6125"},
-    {"type": "6125"},
-    {"type": "6127"},
-    {"type": "6127"},
-    {"type": "6125"},
-    {"type": "6125", "id": "last"}
+
+    // Left end.
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6122"},
+    {"type": "6122"},
+    {"type": "6120"},
+    {"id": "sw-left-inner", "type": "6175", "attach": {"joint": "B"}},
+
+    // Bottom row.
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"id": "inner-last", "type": "6101"}
   ],
   "connections": [
-    [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]
+    [ { "piece": "outer-last", "joint": "B" }, { "piece": "start", "joint": "A" } ],
+    [ { "piece": "inner-last", "joint": "B" }, { "piece": "sw-right-inner", "joint": "A" } ],
+    [ { "piece": "sw-left-outer", "joint": "B" }, { "piece": "sw-left-inner", "joint": "C" } ]
   ],
-  "train": { "start": { "piece": "start", "entry": "A", "distance": 100 }, "speed": 300 }
+  "train": { "start": { "piece": "top-left", "entry": "B", "distance": 100 }, "speed": 300 }
 }
