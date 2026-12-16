@@ -46,7 +46,7 @@ The outer branch's shape comes from the forum CAD model in [the geometry researc
 
 ### The drive box
 
-It looks like the electric versions' drive (6176/6177 in `6174_6175.png`).
+It looks like the drive of the electrically operated versions, 6176/6177, as shown in an official Fleischmann reference for the Profi track system.
 
 - It's a grey box of about 50 × 14 mm, with its long side parallel to the track. It sits on the **convex side** of the curve (6174: right of A→B, local −y; 6175: mirrored), beside the root half of the switch, between the root and where the branches part, and clear of the ballast. Starting point: centre about 60 mm along from A, about 36 mm from the centreline. It's fixed per piece type, so the map file has no field for it.
 - A small black knob on the box sits **toward the track** in state B and **away from it** in state C. The knob is the only thing that shows the state: no route highlighting and no hover effect.

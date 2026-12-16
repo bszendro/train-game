@@ -1,6 +1,6 @@
 # 04: Drive box: drawn and clicked
 
-**What to build:** every switch has a grey drive box with a black knob beside it, like the electric 6176/6177 in `6174_6175.png`. Left-clicking the box throws the switch, unless the locomotive has a bogie on it. See [the spec](../spec.md#the-drive-box).
+**What to build:** every switch has a grey drive box with a black knob beside it, like the drive of the electrically operated 6176/6177 in the official Fleischmann Profi track reference. Left-clicking the box throws the switch, unless the locomotive has a bogie on it. See [the spec](../spec.md#the-drive-box).
 
 **Blocked by:** 02 (Curved switch piece types on the track)
 
