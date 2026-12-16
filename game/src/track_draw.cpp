@@ -185,13 +185,15 @@ void drawTrack(const DrawTarget& target, const Layout& layout) {
 void drawDriveBoxes(const DrawTarget& target, const Layout& layout) {
     const Canvas v(target);
     for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
-        const auto box = train::driveBoxPose(layout, i);
-        if (!box) continue;
-        const Vec2 dir{std::cos(box->angle), std::sin(box->angle)};
-        fillRect(v, box->centre, dir, train::kDriveBoxLength, train::kDriveBoxWidth,
-                 kDriveBoxColour);
-        fillRect(v, *train::driveKnob(layout, i), dir, train::kDriveKnobSize,
-                 train::kDriveKnobSize, kKnobColour);
+        const int boxes = static_cast<int>(layout.typeOf(i).driveBoxes.size());
+        for (int b = 0; b < boxes; ++b) {
+            const auto box = train::driveBoxPose(layout, {i, b});
+            const Vec2 dir{std::cos(box->angle), std::sin(box->angle)};
+            fillRect(v, box->centre, dir, train::kDriveBoxLength, train::kDriveBoxWidth,
+                     kDriveBoxColour);
+            fillRect(v, *train::driveKnob(layout, {i, b}), dir, train::kDriveKnobSize,
+                     train::kDriveKnobSize, kKnobColour);
+        }
     }
 }
 

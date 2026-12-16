@@ -96,3 +96,34 @@ TEST_CASE("a standard point's drive box is away from its branch, with the knob t
         requireNear(*driveKnob(l, point), {60, side * (37 + kDriveKnobOffset)});
     }
 }
+
+TEST_CASE("the 6157 is a three-way point: straight to B, a 6138 left to C and right to D") {
+    const PieceType t = fleischmannCatalog().at("6157");
+    REQUIRE(t.joints.size() == 4);
+    requireJoint(t.joints[0], {0, 0}, kPi);
+    requireJoint(t.joints[1], {200, 0}, 0);
+    requireJoint(t.joints[2], kArcEnd, k18);
+    requireJoint(t.joints[3], {kArcEnd.x, -kArcEnd.y}, -k18);
+    requirePath(t, 0, 1, 200);
+    requirePath(t, 0, 2, kArcLength);
+    requirePath(t, 0, 3, kArcLength);
+    REQUIRE(t.states.size() == 3);
+    REQUIRE(t.states[0].route == std::vector<int>{1, 0, 0, 0});  // B
+    REQUIRE(t.states[1].route == std::vector<int>{2, 0, 0, 0});  // C
+    REQUIRE(t.states[2].route == std::vector<int>{3, 0, 0, 0});  // D
+}
+
+// One box beside the root half on each side, mirror images; the left one selects the left branch.
+TEST_CASE("the 6157's drive boxes are on both sides, the left one selecting C, the right one D") {
+    Layout l(fleischmannCatalog());
+    const int point = l.placeAt("6157", 0, 0, 0);
+    requireNear(driveBoxPose(l, {point, 0})->centre, {60, 37});
+    requireNear(driveBoxPose(l, {point, 0})->towardTrack, {0, -1});
+    requireNear(driveBoxPose(l, {point, 1})->centre, {60, -37});
+    requireNear(driveBoxPose(l, {point, 1})->towardTrack, {0, 1});
+    REQUIRE_FALSE(driveBoxPose(l, {point, 2}));
+    REQUIRE(requestThrow(l, {point, 0}, std::nullopt, 100));
+    REQUIRE(l.pieces()[point].state == 1);
+    REQUIRE(requestThrow(l, {point, 1}, std::nullopt, 100));
+    REQUIRE(l.pieces()[point].state == 2);
+}

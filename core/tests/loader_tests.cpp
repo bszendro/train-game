@@ -296,3 +296,16 @@ TEST_CASE("a flipDriveBox that isn't a boolean fails, naming the piece") {
                                    {"type": "TS", "flipDriveBox": 1})"),
                      "flipDriveBox 1 of piece 1 (TS) is not true or false");
 }
+
+// TW's boxes are at (50, 30) and (50, -30), each 30 from the straight.
+TEST_CASE("flipDriveBox mirrors both boxes of a switch with two") {
+    LoadResult r = loadGameMap(
+        withPieces(R"({"type": "TW", "at": [100, 200, 0], "flipDriveBox": true})"), testCatalog());
+    REQUIRE(r.ok());
+    const Layout& l = r.map->layout;
+    requireNear(driveBoxPose(l, {0, 0})->centre, {150, 170});
+    requireNear(driveBoxPose(l, {0, 0})->towardTrack, {0, 1});
+    requireNear(driveBoxPose(l, {0, 1})->centre, {150, 230});
+    requireNear(driveBoxPose(l, {0, 1})->towardTrack, {0, -1});
+    REQUIRE(driveBoxAt(l, {150, 170}, 0) == DriveBoxRef{0, 0});  // the left box, now below
+}
