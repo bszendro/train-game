@@ -4,7 +4,7 @@
 
 **Blocked by:** 04, 05
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] One width for both track systems: 32.8 mm. Fleischmann's 6164 ends then clear, and its 6170/6171 ends overlap by about 0.3 mm instead of 6.5 mm
 - [ ] The trim: a piece type's declared trims (from 04) clip its ballast and sleepers in the strip ahead of the joint
