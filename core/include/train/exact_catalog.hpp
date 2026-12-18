@@ -12,11 +12,6 @@
 
 namespace train {
 
-// A piece's body (its ballast bed) is this wide, the same for every piece of the system, mm.
-inline constexpr double kExactBodyWidth = 32.8;
-
-// Each piece type's exact joints, in the order of PieceType::joints (A first).
-using ExactJointTable = std::map<std::string, std::vector<ExactPose>>;
 const ExactJointTable& exactJoints();
 
 // The exact system's piece types: ordinary PieceTypes whose geometry (joints and fitted paths) is

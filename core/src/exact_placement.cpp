@@ -1,7 +1,7 @@
-// Exact placement: one anchor placed absolutely, every other piece attached by a joint, and every
-// connection checked by exact equality (ADR-0003). The exact poses are computed and checked first;
-// the Layout then gets the pieces at their double poses.
-#include <numbers>
+// Exact placement: one anchor placed absolutely, every other piece attached by a joint it names,
+// and every connection checked by exact equality (ADR-0003). The exact poses are computed and
+// checked first; the Layout then gets the pieces at their double poses.
+#include <limits>
 #include <unordered_map>
 
 #include "placement.hpp"
@@ -11,131 +11,182 @@ namespace train {
 
 namespace {
 
-constexpr double kStep = std::numbers::pi / kHalfTurn;  // 15 degrees
+constexpr double kHeadingStep = kPi / kHalfTurn;  // 15 degrees
+
+char letter(int joint) { return static_cast<char>('A' + joint); }
+
+// An integer coefficient of an anchor position, in eighths of a mm.
+std::int64_t coefficient(const nlohmann::json& j) {
+    if (!j.is_number_integer() ||
+        (j.is_number_unsigned() && j.get<std::uint64_t>() > std::numeric_limits<std::int64_t>::max()))
+        throw LayoutError("anchor 'at' coefficients must be integers (eighths of a mm) that fit in 64 bits, got " +
+                          j.dump());
+    return j.get<std::int64_t>();
+}
 
 ExactNumber coefficients(const nlohmann::json& j) {
     if (!j.is_array() || j.size() != 4)
         throw LayoutError("anchor 'at' must be [[a, b, c, d], [a, b, c, d]]");
-    std::int64_t c[4];
-    for (int i = 0; i < 4; ++i) {
-        if (!j[i].is_number_integer())
-            throw LayoutError("anchor 'at' coefficients must be integers (eighths of a mm), got " + j[i].dump());
-        c[i] = j[i].get<std::int64_t>();
-    }
-    return ExactNumber::fromEighths(c[0], c[1], c[2], c[3]);
+    return ExactNumber::fromEighths(coefficient(j[0]), coefficient(j[1]), coefficient(j[2]), coefficient(j[3]));
+}
+
+// The anchor's heading index, 0 to 23; anything else (a float, a number too big for an int) is
+// reported, never truncated.
+int headingIndex(const nlohmann::json& h) {
+    bool ok = h.is_number_integer();
+    if (ok && h.is_number_unsigned()) ok = h.get<std::uint64_t>() < kHeadings;
+    else if (ok) ok = h.get<std::int64_t>() >= 0 && h.get<std::int64_t>() < kHeadings;
+    if (!ok) throw LayoutError("anchor heading " + h.dump() + " must be an integer from 0 to 23");
+    return h.get<int>();
 }
 
 ExactPlacement anchorPlacement(const nlohmann::json& a) {
     if (!a.is_object() || !a.contains("at") || !a["at"].is_array() || a["at"].size() != 2 ||
         !a.contains("heading"))
         throw LayoutError("anchor must be {\"at\": [[a, b, c, d], [a, b, c, d]], \"heading\": k}");
-    const nlohmann::json& h = a["heading"];
-    if (!h.is_number_integer() || h.get<int>() < 0 || h.get<int>() >= kHeadings)
-        throw LayoutError("anchor heading " + h.dump() + " must be an integer from 0 to 23");
-    return {{coefficients(a["at"][0]), coefficients(a["at"][1])}, h.get<int>()};
+    return {{coefficients(a["at"][0]), coefficients(a["at"][1])}, headingIndex(a["heading"])};
 }
+
+// One run of the placement: the pieces' exact placements and the joints taken so far.
+class Build {
+public:
+    Build(const Catalog& catalog, const ExactJointTable& table, const std::vector<PieceSpec>& pieces)
+        : catalog_(catalog), table_(table), pieces_(pieces) {}
+
+    void placePiece(int i) {
+        const PieceSpec& p = pieces_[i];
+        if (p.at)
+            throw LayoutError(describe(i, p.attachJoint) +
+                              " has 'at': in the exact track system only the anchor has an absolute pose");
+        if (p.anchor && p.hasAttach)
+            throw LayoutError(describe(i, p.attachJoint) + " has both 'anchor' and 'attach'");
+        if (p.anchor) placeAnchor(i);
+        else attach(i);
+        if (!p.id.empty()) ids_[p.id] = i;
+    }
+
+    void connect(const ConnectionSpec& c) {
+        JointRef a = ref(c.first), b = ref(c.second);
+        ExactPose pa = pose(a), pb = pose(b);
+        if (!connectsExactly(pa, pb)) {
+            Vec2 da = pa.position.toVec2(), db = pb.position.toVec2();
+            throw LayoutError(describe(a) + " and " + describe(b) + " do not meet exactly: " +
+                              (pa.position == pb.position ? "same position" : "positions differ by (" +
+                               std::to_string(db.x - da.x) + ", " + std::to_string(db.y - da.y) + ") mm") +
+                              ", headings " + std::to_string(pa.heading * 15) + " and " +
+                              std::to_string(pb.heading * 15) + " degrees (they must be opposite)");
+        }
+        join(a, b);
+    }
+
+    // The exact poses are final; the Layout gets them as doubles.
+    Layout layout() const {
+        Layout layout(catalog_);
+        for (int i = 0; i < static_cast<int>(pieces_.size()); ++i) {
+            Vec2 at = placements_[i].position.toVec2();
+            int index = layout.placeAt(pieces_[i].type, at.x, at.y, placements_[i].rotation * kHeadingStep,
+                                       pieces_[i].state, pieces_[i].id);
+            layout.setFlipDriveBox(index, pieces_[i].flipDriveBox);
+        }
+        for (const auto& [a, b] : made_) layout.connect(a, b);
+        return layout;
+    }
+
+private:
+    std::string name(int i) const {
+        return pieces_[i].id.empty() ? std::to_string(i) : "'" + pieces_[i].id + "'";
+    }
+    std::string describe(int piece, int joint) const {
+        return "piece " + name(piece) + " (" + pieces_[piece].type + ") joint " + letter(joint);
+    }
+    std::string describe(JointRef j) const { return describe(j.piece, j.joint); }
+
+    // Exact arithmetic that overflows is a load error naming where it happened.
+    template <typename F>
+    auto guarded(const std::string& where, F&& f) const {
+        try {
+            return f();
+        } catch (const ExactError& e) {
+            throw LayoutError(where + ": " + e.what() + " (the anchor's coefficients are too large)");
+        }
+    }
+
+    ExactPose pose(JointRef j) const {
+        return guarded(describe(j), [&] {
+            return placedJoint(placements_[j.piece], table_.at(pieces_[j.piece].type)[j.joint]);
+        });
+    }
+
+    JointRef ref(const JointSpec& j) const {
+        auto it = ids_.find(j.piece);
+        if (it == ids_.end()) throw LayoutError("unknown piece id '" + j.piece + "'");
+        checkJointOf(catalog_, pieces_[it->second].type, j.joint);
+        return {it->second, j.joint};
+    }
+
+    void join(JointRef a, JointRef b) {
+        for (JointRef j : {a, b})
+            if (taken_[j.piece][j.joint]) throw LayoutError(describe(j) + " is already connected");
+        taken_[a.piece][a.joint] = taken_[b.piece][b.joint] = true;
+        made_.push_back({a, b});
+    }
+
+    void placeAnchor(int i) {
+        const PieceSpec& p = pieces_[i];
+        if (i != 0)
+            throw LayoutError(describe(i, 0) + " is a second anchor: only the first piece has 'anchor'");
+        placements_.push_back(anchorPlacement(*p.anchor));
+        taken_.emplace_back(table_.at(p.type).size(), false);
+    }
+
+    // Every piece but the anchor says which of its joints goes on which placed joint.
+    void attach(int i) {
+        const PieceSpec& p = pieces_[i];
+        if (i == 0) throw LayoutError("first piece must use 'anchor'");
+        if (!p.hasAttach || !p.to)
+            throw LayoutError(describe(i, p.attachJoint) +
+                              " has no \"attach\": {\"joint\": .., \"to\": {\"piece\": .., \"joint\": ..}}: "
+                              "in the exact track system every piece names the joint it attaches to");
+        checkJointOf(catalog_, p.type, p.attachJoint);
+        const JointRef to = ref(*p.to);
+        if (taken_[to.piece][to.joint]) throw LayoutError("target " + describe(to) + " is already connected");
+        const ExactPose target = pose(to);
+        placements_.push_back(guarded(describe(i, p.attachJoint) + " on " + describe(to), [&] {
+            return attachJoint(table_.at(p.type)[p.attachJoint], target);
+        }));
+        taken_.emplace_back(table_.at(p.type).size(), false);
+        join({i, p.attachJoint}, to);
+    }
+
+    const Catalog& catalog_;
+    const ExactJointTable& table_;
+    const std::vector<PieceSpec>& pieces_;
+    std::vector<ExactPlacement> placements_;
+    std::vector<std::vector<bool>> taken_;
+    std::unordered_map<std::string, int> ids_;
+    std::vector<std::pair<JointRef, JointRef>> made_;
+};
 
 class ExactPlacer : public Placer {
 public:
+    explicit ExactPlacer(ExactJointTable joints) : joints_(std::move(joints)) {}
+
     Layout place(const Catalog& catalog, const std::vector<PieceSpec>& pieces,
                  const std::vector<ConnectionSpec>& connections) const override {
-        const ExactJointTable& table = exactJoints();
-        std::vector<ExactPlacement> placements;
-        std::vector<std::vector<bool>> taken;
-        std::unordered_map<std::string, int> ids;
-        std::vector<std::pair<JointRef, JointRef>> made;
-
-        auto name = [&](int i) {
-            return pieces[i].id.empty() ? std::to_string(i) : "'" + pieces[i].id + "'";
-        };
-        auto describe = [&](JointRef j) {
-            return "piece " + name(j.piece) + " (" + pieces[j.piece].type + ") joint " +
-                   static_cast<char>('A' + j.joint);
-        };
-        auto pose = [&](JointRef j) {
-            return placedJoint(placements[j.piece], table.at(pieces[j.piece].type)[j.joint]);
-        };
-        auto ref = [&](const JointSpec& j) {
-            auto it = ids.find(j.piece);
-            if (it == ids.end()) throw LayoutError("unknown piece id '" + j.piece + "'");
-            checkJointOf(catalog, pieces[it->second].type, j.joint);
-            return JointRef{it->second, j.joint};
-        };
-        auto join = [&](JointRef a, JointRef b) {
-            for (JointRef j : {a, b})
-                if (taken[j.piece][j.joint])
-                    throw LayoutError(describe(j) + " is already connected");
-            taken[a.piece][a.joint] = taken[b.piece][b.joint] = true;
-            made.push_back({a, b});
-        };
-
-        for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
-            const PieceSpec& p = pieces[i];
-            if (p.at)
-                throw LayoutError("piece " + name(i) + " (" + p.type +
-                                  ") has 'at': in the exact track system only the anchor has an absolute pose");
-            if (p.anchor && p.hasAttach)
-                throw LayoutError("piece " + name(i) + " (" + p.type + ") has both 'anchor' and 'attach'");
-            const auto& joints = table.at(p.type);
-            if (p.anchor) {
-                if (i != 0)
-                    throw LayoutError("piece " + name(i) + " (" + p.type +
-                                      ") is a second anchor: only the first piece has 'anchor'");
-                placements.push_back(anchorPlacement(*p.anchor));
-                taken.emplace_back(joints.size(), false);
-            } else {
-                if (i == 0) throw LayoutError("first piece must use 'anchor'");
-                checkJointOf(catalog, p.type, p.attachJoint);
-                JointRef to{};
-                if (p.to) {
-                    to = ref(*p.to);
-                } else {
-                    int prev = i - 1;
-                    int first = pieces[prev].anchor ? 1 : 0;  // the anchor's joint A is not offered
-                    int n = static_cast<int>(taken[prev].size());
-                    int free = first;
-                    while (free < n && taken[prev][free]) ++free;
-                    if (free >= n)
-                        throw LayoutError("attach without a target: previous piece has no free joint");
-                    to = {prev, free};
-                }
-                if (taken[to.piece][to.joint])
-                    throw LayoutError("target " + describe(to) + " is already connected");
-                placements.push_back(attachJoint(joints[p.attachJoint], pose(to)));
-                taken.emplace_back(joints.size(), false);
-                join({i, p.attachJoint}, to);
-            }
-            if (!p.id.empty()) ids[p.id] = i;
-        }
-        for (const ConnectionSpec& c : connections) {
-            JointRef a = ref(c.first), b = ref(c.second);
-            ExactPose pa = pose(a), pb = pose(b);
-            if (!connectsExactly(pa, pb)) {
-                Vec2 da = pa.position.toVec2(), db = pb.position.toVec2();
-                throw LayoutError(describe(a) + " and " + describe(b) + " do not meet exactly: " +
-                                  (pa.position == pb.position ? "same position" : "positions differ by (" +
-                                   std::to_string(db.x - da.x) + ", " + std::to_string(db.y - da.y) + ") mm") +
-                                  ", headings " + std::to_string(pa.heading * 15) + " and " +
-                                  std::to_string(pb.heading * 15) + " degrees (they must be opposite)");
-            }
-            join(a, b);
-        }
-
-        // The exact poses are final; the Layout gets them as doubles.
-        Layout layout(catalog);
-        for (int i = 0; i < static_cast<int>(pieces.size()); ++i) {
-            Vec2 at = placements[i].position.toVec2();
-            int index = layout.placeAt(pieces[i].type, at.x, at.y, placements[i].rotation * kStep,
-                                       pieces[i].state, pieces[i].id);
-            layout.setFlipDriveBox(index, pieces[i].flipDriveBox);
-        }
-        for (auto& [a, b] : made) layout.connect(a, b);
-        return layout;
+        Build build(catalog, joints_, pieces);
+        for (int i = 0; i < static_cast<int>(pieces.size()); ++i) build.placePiece(i);
+        for (const ConnectionSpec& c : connections) build.connect(c);
+        return build.layout();
     }
+
+private:
+    ExactJointTable joints_;
 };
 
 }  // namespace
 
-std::shared_ptr<const Placer> exactPlacer() { return std::make_shared<ExactPlacer>(); }
+std::shared_ptr<const Placer> exactPlacer(ExactJointTable joints) {
+    return std::make_shared<ExactPlacer>(std::move(joints));
+}
 
 }  // namespace train

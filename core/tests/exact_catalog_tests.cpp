@@ -195,7 +195,7 @@ TEST_CASE("states: 0 is A to B, then A to C, then A to D; the slip's are crossin
 
 namespace {
 
-constexpr double kBody = kExactBodyWidth;
+constexpr double kBody = kTrackBodyWidth;
 
 using Poly = std::vector<Vec2>;
 
@@ -246,7 +246,7 @@ std::vector<Vec2> samples(const Path& path, double step) {
 
 }  // namespace
 
-TEST_CASE("the body width is 32.8 mm") { REQUIRE(kExactBodyWidth == 32.8); }
+TEST_CASE("the body width is 32.8 mm") { REQUIRE(kTrackBodyWidth == 32.8); }
 
 TEST_CASE("neighbour clearance: pieces attached at two joints of one piece never overlap") {
     // Each neighbour's body is a kBody square starting at its joint and pointing away from the piece.
@@ -331,8 +331,8 @@ TEST_CASE("drive boxes lie clear of every route's body and of the trim strip, by
             for (const auto& [key, path] : t.paths) {
                 double nearest = 1e18;
                 for (Vec2 q : samples(path, 0.25)) nearest = std::min(nearest, distToBox(q, box));
-                INFO("route " << key.first << "->" << key.second << ", body edge to box " << nearest - kExactBodyWidth / 2);
-                REQUIRE(nearest - kExactBodyWidth / 2 > kDriveBoxSlack);
+                INFO("route " << key.first << "->" << key.second << ", body edge to box " << nearest - kTrackBodyWidth / 2);
+                REQUIRE(nearest - kTrackBodyWidth / 2 > kDriveBoxSlack);
             }
             for (const Trim& trim : t.trims) {
                 const Joint& j = t.joints[trim.joint];

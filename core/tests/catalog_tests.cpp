@@ -14,7 +14,6 @@ using Catch::Matchers::WithinAbs;
 
 namespace {
 
-constexpr double kPi = std::numbers::pi;
 constexpr double k18 = kPi / 10;
 
 // The R647 18 degree arc from the origin, turning left: 647 sin 18, 647 (1 - cos 18), 647 pi / 10.

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "train/exact_pose.hpp"
 #include "train/layout.hpp"
 
 namespace train {
@@ -25,7 +26,8 @@ struct PieceSpec {
     std::optional<nlohmann::json> anchor;  // {"at": ..., "heading": k}: exact
     bool hasAttach = false;
     int attachJoint = 0;            // my joint
-    std::optional<JointSpec> to;    // default: the previous piece's first free joint
+    // Fleischmann: absent means the previous piece's first free joint. Exact: required.
+    std::optional<JointSpec> to;
 };
 
 using ConnectionSpec = std::pair<JointSpec, JointSpec>;
@@ -39,7 +41,8 @@ public:
 };
 
 std::shared_ptr<const Placer> fleischmannPlacer();
-std::shared_ptr<const Placer> exactPlacer();
+// `joints`: every piece type's exact joints (the real table, or a small one in tests).
+std::shared_ptr<const Placer> exactPlacer(ExactJointTable joints);
 
 // "unknown joint 'Z' of 'S100'" unless the type has that joint.
 inline void checkJointOf(const Catalog& catalog, const std::string& typeId, int joint) {

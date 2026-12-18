@@ -73,7 +73,7 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
 
 namespace {
 
-LoadResult loadWith(std::string_view text, const std::optional<Catalog>& catalog,
+LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides,
                     double bogieSpacing) {
     LoadResult result;
     try {
@@ -96,7 +96,7 @@ LoadResult loadWith(std::string_view text, const std::optional<Catalog>& catalog
         // The one place the map's track system is read: it picks the catalogue and the placement.
         if (doc.contains("trackSystem") && !doc["trackSystem"].is_string())
             throw LayoutError("'trackSystem' must be a string");
-        TrackSystem sys = trackSystem(doc.value("trackSystem", ""), catalog);
+        TrackSystem sys = trackSystem(doc.value("trackSystem", ""), overrides);
         if (!doc.contains("pieces") || !doc["pieces"].is_array())
             throw LayoutError("missing 'pieces' array");
 
@@ -110,9 +110,12 @@ LoadResult loadWith(std::string_view text, const std::optional<Catalog>& catalog
             spec.type = p.at("type").get<std::string>();
             if (!sys.catalog.count(spec.type)) {
                 std::string other = systemOfPieceType(spec.type);
-                if (!other.empty())
-                    throw LayoutError("piece type '" + spec.type + "' belongs to the " + other +
+                if (!other.empty() && other != sys.name) {
+                    std::string id = p.value("id", "");
+                    throw LayoutError("piece " + (id.empty() ? std::to_string(pieces.size()) : "'" + id + "'") +
+                                      ": type '" + spec.type + "' belongs to the " + other +
                                       " track system, but this map uses the " + sys.name + " system");
+                }
                 throw LayoutError("unknown piece type '" + spec.type + "'");
             }
             spec.id = p.value("id", "");
@@ -159,7 +162,7 @@ LoadResult loadWith(std::string_view text, const std::optional<Catalog>& catalog
     return result;
 }
 
-LoadResult loadFile(const std::string& path, const std::optional<Catalog>& catalog,
+LoadResult loadFile(const std::string& path, const TrackSystemOverrides& overrides,
                     double bogieSpacing) {
     std::ifstream in(path, std::ios::binary);
     std::error_code ec;
@@ -170,14 +173,26 @@ LoadResult loadFile(const std::string& path, const std::optional<Catalog>& catal
     }
     std::stringstream text;
     text << in.rdbuf();
-    return loadWith(text.str(), catalog, bogieSpacing);
+    return loadWith(text.str(), overrides, bogieSpacing);
 }
 
 }  // namespace
 
-LoadResult loadGameMap(std::string_view text, double s) { return loadWith(text, std::nullopt, s); }
-LoadResult loadGameMap(std::string_view text, const Catalog& c, double s) { return loadWith(text, c, s); }
-LoadResult loadGameMapFile(const std::string& p, double s) { return loadFile(p, std::nullopt, s); }
-LoadResult loadGameMapFile(const std::string& p, const Catalog& c, double s) { return loadFile(p, c, s); }
+LoadResult loadGameMap(std::string_view text, double bogieSpacing) {
+    return loadWith(text, {}, bogieSpacing);
+}
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bogieSpacing) {
+    return loadWith(text, {catalog, std::nullopt}, bogieSpacing);
+}
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, const ExactJointTable& exactJoints,
+                       double bogieSpacing) {
+    return loadWith(text, {catalog, exactJoints}, bogieSpacing);
+}
+LoadResult loadGameMapFile(const std::string& path, double bogieSpacing) {
+    return loadFile(path, {}, bogieSpacing);
+}
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, double bogieSpacing) {
+    return loadFile(path, {catalog, std::nullopt}, bogieSpacing);
+}
 
 }  // namespace train

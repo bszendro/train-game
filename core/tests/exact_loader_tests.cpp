@@ -1,4 +1,5 @@
-// Loading exact-system GameMaps (the real exact catalogue: it is the only exact catalogue).
+// Loading exact-system GameMaps, on the small exact test pieces (test_catalog.hpp). The only
+// names from the real catalogues here are in the test of which system a piece type belongs to.
 #include <catch2/catch_test_macros.hpp>
 
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -6,8 +7,8 @@
 #include <numbers>
 #include <string>
 
+#include "test_catalog.hpp"
 #include "tolerance.hpp"
-#include "train/exact_catalog.hpp"
 #include "train/gamemap.hpp"
 
 using namespace train;
@@ -22,14 +23,20 @@ std::string exactMap(const std::string& pieces, const std::string& extra = "") {
            "]" + extra + "}";
 }
 
+LoadResult load(const std::string& json) { return loadGameMap(json, testExactCatalog(), testExactJoints()); }
+
+std::string attachTo(const std::string& piece, const std::string& joint = "B", const std::string& mine = "A") {
+    return R"("attach": {"joint": ")" + mine + R"(", "to": {"piece": ")" + piece + R"(", "joint": ")" + joint + R"("}})";
+}
+
 // A ring of `curves` (type names) round from the anchor: the first is the anchor, each next
-// attaches by default, and the last B is declared to meet the anchor's A.
+// attaches to the B of the one before, and the last B is declared to meet the anchor's A.
 std::string ring(const std::vector<std::string>& curves) {
     std::string pieces;
     for (std::size_t i = 0; i < curves.size(); ++i) {
         if (i) pieces += ",";
         pieces += R"({"id": "p)" + std::to_string(i) + R"(", "type": ")" + curves[i] + "\"";
-        if (i == 0) pieces += std::string(", ") + kAnchor;
+        pieces += i == 0 ? std::string(", ") + kAnchor : ", " + attachTo("p" + std::to_string(i - 1));
         pieces += "}";
     }
     std::string last = "p" + std::to_string(curves.size() - 1);
@@ -37,40 +44,37 @@ std::string ring(const std::vector<std::string>& curves) {
                                 R"(", "joint": "B"}, {"piece": "p0", "joint": "A"}]])");
 }
 
-void requireLoadError(const std::string& json, const std::vector<std::string>& expected) {
-    LoadResult r = loadGameMap(json);
+void requireLoadError(const LoadResult& r, const std::vector<std::string>& expected) {
     REQUIRE_FALSE(r.ok());
     for (const auto& e : expected) REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring(e));
 }
 
+void requireLoadError(const std::string& json, const std::vector<std::string>& expected) {
+    requireLoadError(load(json), expected);
+}
+
+std::vector<std::string> sized(int n, const std::string& type) { return std::vector<std::string>(n, type); }
+
 }  // namespace
 
-TEST_CASE("an exact loop of twelve R1-30 closes and loads with double poses") {
-    LoadResult r = loadGameMap(ring(std::vector<std::string>(12, "R1-30")));
+TEST_CASE("an exact loop of twelve curves closes and loads with double poses") {
+    LoadResult r = load(ring(sized(12, "XC")));
     REQUIRE(r.ok());
     const Layout& l = r.map->layout;
     REQUIRE(l.pieces().size() == 12);
     REQUIRE(l.pieces()[0].connections[0] == JointRef{11, 1});
     REQUIRE(l.pieces()[11].connections[1] == JointRef{0, 0});
-    // the anchor is at the origin, and the ring is a circle of R1 about (0, 356.5)
+    // the anchor is at the origin, and the ring is a circle of radius 400 about (0, 400)
     requireNear(l.jointPose({0, 0}).pos, {0, 0});
-    requireNear(l.jointPose({6, 0}).pos, {0, 713});
+    requireNear(l.jointPose({6, 0}).pos, {0, 800});
     requireSameAngle(l.jointPose({3, 0}).angle, std::numbers::pi * 1.5);
 }
 
 TEST_CASE("the anchor's position is in eighths of a mm and its heading a step of 15 degrees") {
-    LoadResult r = loadGameMap(exactMap(R"({"type": "G250", "anchor": {"at": [[800, 0, 0, 0], [0, 8, 0, 0]], "heading": 2}})"));
+    LoadResult r = load(exactMap(R"({"type": "XS", "anchor": {"at": [[800, 0, 0, 0], [0, 8, 0, 0]], "heading": 2}})"));
     REQUIRE(r.ok());
     requireNear(r.map->layout.pieces()[0].pos, {100, std::numbers::sqrt2});
     requireSameAngle(r.map->layout.pieces()[0].angle, std::numbers::pi / 6);
-}
-
-TEST_CASE("a map with no track system field is a Fleischmann map") {
-    // Fleischmann's catalogue has no G250: the exact type is named as belonging to the other system.
-    requireLoadError(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "G250", "at": [0, 0, 0]}]})",
-                     {"G250", "exact"});
-    LoadResult r = loadGameMap(R"({"format": 1, "size": [1000, 1000], "pieces": [{"type": "6101", "at": [0, 0, 0]}]})");
-    REQUIRE(r.ok());
 }
 
 TEST_CASE("an unknown track system fails") {
@@ -78,65 +82,100 @@ TEST_CASE("an unknown track system fails") {
 }
 
 TEST_CASE("a declared connection that misses in position names the pieces and joints") {
-    // 11 x R1-30 + R1-15 + R2-15 turn through 375 - 15 = 360 degrees but end a little off
-    std::vector<std::string> t(11, "R1-30");
-    t.push_back("R1-15");
-    t.push_back("R2-15");
-    requireLoadError(ring(t), {"p12", "joint B", "p0", "joint A"});
+    // eleven XC, an XD and an XE turn through 345 + 15 + 15 - 15... : headings close, positions don't
+    std::vector<std::string> t = sized(11, "XC");
+    t.push_back("XD");
+    t.push_back("XE");
+    requireLoadError(ring(t), {"p12", "joint B", "p0", "joint A", "positions differ"});
 }
 
 TEST_CASE("a declared connection whose heading is 15 degrees off fails") {
-    std::vector<std::string> t(11, "R1-30");
-    t.push_back("R1-15");
-    requireLoadError(ring(t), {"p11", "joint B", "p0", "joint A"});
+    std::vector<std::string> t = sized(11, "XC");
+    t.push_back("XD");
+    requireLoadError(ring(t), {"p11", "joint B", "p0", "joint A", "opposite"});
 }
 
-TEST_CASE("a ring of R1-30 x 11, R1-15 x 2 closes exactly") {
-    std::vector<std::string> t(11, "R1-30");
-    t.push_back("R1-15");
-    t.push_back("R1-15");
-    REQUIRE(loadGameMap(ring(t)).ok());
+TEST_CASE("a ring of eleven XC and two XD closes exactly") {
+    std::vector<std::string> t = sized(11, "XC");
+    t.push_back("XD");
+    t.push_back("XD");
+    REQUIRE(load(ring(t)).ok());
 }
 
-TEST_CASE("a second anchor fails") {
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "G250", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "G250", )" + kAnchor + "}"),
-                     {"anchor", "'b'"});
+TEST_CASE("a second anchor fails, naming the piece and joint") {
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
+                              R"({"id": "b", "type": "XS", )" + kAnchor + "}"),
+                     {"anchor", "piece 'b'", "joint A"});
 }
 
 TEST_CASE("the first piece must be the anchor, and only it has an absolute pose") {
-    requireLoadError(exactMap(R"({"type": "G250"})"), {"first piece must use 'anchor'"});
-    requireLoadError(exactMap(R"({"type": "G250", "at": [0, 0, 0]})"), {"'at'", "anchor"});
-    requireLoadError(exactMap(std::string(R"({"type": "G250", )") + kAnchor + "}," + R"({"type": "G250", "at": [0, 0, 0]})"),
-                     {"'at'"});
+    requireLoadError(exactMap(R"({"type": "XS"})"), {"first piece must use 'anchor'"});
+    requireLoadError(exactMap(R"({"type": "XS", "at": [0, 0, 0]})"), {"'at'", "anchor", "piece 0", "joint A"});
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
+                              R"({"id": "b", "type": "XS", "at": [0, 0, 0], "attach": {"joint": "B"}})"),
+                     {"'at'", "piece 'b'", "joint B"});
+}
+
+TEST_CASE("every attached piece names its target: there is no default") {
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," + R"({"id": "b", "type": "XS"})"),
+                     {"piece 'b'", "joint A", "attach"});
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
+                              R"({"id": "b", "type": "XS", "attach": {"joint": "B"}})"),
+                     {"piece 'b'", "joint B", "attach"});
 }
 
 TEST_CASE("anchor coordinates must be integers and the heading 0 to 23") {
-    requireLoadError(exactMap(R"({"type": "G250", "anchor": {"at": [[0.5, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
-    requireLoadError(exactMap(R"({"type": "G250", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 24}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "G250", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -1}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "G250", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 1.5}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "G250", "anchor": {"at": [[0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0.5, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 24}})"), {"heading"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -1}})"), {"heading"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 1.5}})"), {"heading"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
 }
 
-TEST_CASE("a piece type from the Fleischmann system fails in an exact map") {
-    requireLoadError(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}"), {"6101", "fleischmann"});
-    requireLoadError(exactMap(std::string(R"({"type": "G250", )") + kAnchor + "}," + R"({"type": "6101"})"),
-                     {"6101", "fleischmann"});
+TEST_CASE("a heading outside the int range is a load error, not a wrapped value") {
+    // 4294967296 + 5 would read as 5 through a plain int conversion
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 4294967301}})"), {"heading", "0 to 23"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -4294967291}})"), {"heading", "0 to 23"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 18446744073709551615}})"), {"heading", "0 to 23"});
+    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[18446744073709551615, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor", "coefficients"});
+}
+
+TEST_CASE("coefficients that overflow while placing name the pieces and joints") {
+    // the anchor's x is the largest int64: the next piece's joint is further along and overflows
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", "anchor": {"at": [[9223372036854775807, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}},)") +
+                              R"({"id": "b", "type": "XS", )" + attachTo("a") + "}"),
+                     {"overflow", "piece 'a'", "joint B"});
+}
+
+TEST_CASE("a piece type from the other system fails, naming the piece") {
+    // the real catalogues: which system a type belongs to is a fact about them
+    requireLoadError(loadGameMap(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}")),
+                     {"piece 0", "6101", "fleischmann"});
+    requireLoadError(loadGameMap(exactMap(std::string(R"({"id": "a", "type": "G250", )") + kAnchor + "}," +
+                                          R"({"id": "b", "type": "6101", "attach": {"to": {"piece": "a", "joint": "B"}}})")),
+                     {"piece 'b'", "6101", "fleischmann"});
+    // and the other way round
+    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "G250", "at": [0, 0, 0]}]})"),
+                     {"piece 0", "G250", "exact"});
+    REQUIRE(loadGameMap(R"({"format": 1, "size": [1000, 1000], "pieces": [{"type": "6101", "at": [0, 0, 0]}]})").ok());
 }
 
 TEST_CASE("an anchor in a Fleischmann map fails") {
-    requireLoadError(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "6101", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
+    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "6101", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
+                                 testCatalog()),
+                     {"unknown piece type"});  // the test catalogue has no 6101
+    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "S100", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
+                                 testCatalog()),
                      {"anchor", "exact"});
 }
 
 TEST_CASE("attaching to an explicit joint, and to a joint that is taken") {
-    LoadResult r = loadGameMap(exactMap(std::string(R"({"id": "a", "type": "W15L", )") + kAnchor + "}," +
-                                        R"({"id": "b", "type": "G250", "attach": {"joint": "A", "to": {"piece": "a", "joint": "C"}}})"));
+    LoadResult r = load(exactMap(std::string(R"({"id": "a", "type": "XT", )") + kAnchor + "}," +
+                                 R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}"));
     REQUIRE(r.ok());
     REQUIRE(r.map->layout.pieces()[0].connections[2] == JointRef{1, 0});
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "W15L", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "G250", "attach": {"joint": "A", "to": {"piece": "a", "joint": "C"}}},
-                                  {"id": "c", "type": "G250", "attach": {"joint": "A", "to": {"piece": "a", "joint": "C"}}})"),
+    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XT", )") + kAnchor + "}," +
+                              R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}," +
+                              R"({"id": "c", "type": "XS", )" + attachTo("a", "C") + "}"),
                      {"'a'", "joint C"});
 }

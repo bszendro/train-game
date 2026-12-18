@@ -23,8 +23,6 @@ std::vector<ExactPose> curve(const ExactNumber& radius, int k) {
     return {rootJoint(), ExactPose({radius * exactSin(k), radius - radius * exactCos(k)}, k)};
 }
 
-constexpr double kPi = std::numbers::pi;
-
 double wrapAngle(double a) {
     while (a <= -kPi) a += 2 * kPi;
     while (a > kPi) a -= 2 * kPi;

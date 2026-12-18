@@ -80,3 +80,35 @@ TEST_CASE("a quotient off the grid, or division by zero, is an error") {
     REQUIRE_THROWS_MATCHES(ExactNumber::fromMm(1) / kSqrt3, ExactError, kind(ExactError::Kind::OffGrid));
     REQUIRE_THROWS_MATCHES(ExactNumber::fromMm(1) / ExactNumber(), ExactError, kind(ExactError::Kind::DivideByZero));
 }
+
+TEST_CASE("overflow at the int64 edges, in every operation") {
+    const auto big = std::numeric_limits<std::int64_t>::max();
+    const auto small = std::numeric_limits<std::int64_t>::min();
+    auto isOverflow = Catch::Matchers::Predicate<ExactError>(
+        [](const ExactError& e) { return e.kind == ExactError::Kind::Overflow; });
+    REQUIRE_THROWS_MATCHES(E(small) + E(-1), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(small) - E(1), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(0) - E(small), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(ExactNumber::fromMm(big), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(ExactNumber::fromMm(small), ExactError, isOverflow);
+    // 2^32 * 2^32 raw, and its negative-operand twins
+    const std::int64_t p32 = std::int64_t{1} << 32;
+    REQUIRE_THROWS_MATCHES(E(p32) * E(p32), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(-p32) * E(p32), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(small) * E(-1), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(-1) * E(small), ExactError, isOverflow);
+    REQUIRE_THROWS_MATCHES(E(small) * E(small), ExactError, isOverflow);
+    // a product that still fits is exact, at the other end of the range
+    const std::int64_t p28 = std::int64_t{1} << 28;
+    REQUIRE(E(p28) * E(8) == E(p28));
+    // the quotient's scaling by 8 overflows
+    REQUIRE_THROWS_MATCHES(E(big / 4) / E(8), ExactError, isOverflow);
+}
+
+TEST_CASE("division by a negative number") {
+    REQUIRE(ExactNumber::fromMm(4) / ExactNumber::fromMm(-2) == ExactNumber::fromMm(-2));
+    REQUIRE(ExactNumber::fromMm(-4) / ExactNumber::fromMm(-2) == ExactNumber::fromMm(2));
+    REQUIRE(ExactNumber::fromMm(-4) / ExactNumber::fromMm(2) == ExactNumber::fromMm(-2));
+    REQUIRE(ExactNumber::fromMm(125) / -(ExactNumber::fromMm(2) - kSqrt3) == E(-2000, 0, -1000));
+    REQUIRE(ExactNumber() / ExactNumber::fromMm(-3) == ExactNumber());
+}

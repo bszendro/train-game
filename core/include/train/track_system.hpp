@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "train/exact_pose.hpp"
 #include "train/piece_type.hpp"
 
 namespace train {
@@ -21,9 +22,14 @@ struct TrackSystem {
 };
 
 // The system called `name` ("fleischmann", "exact"); an empty name is Fleischmann, so maps
-// without the field load as they always did. Throws LayoutError for an unknown name. `catalog`
-// replaces the system's catalogue (tests use small ones).
-TrackSystem trackSystem(std::string_view name, std::optional<Catalog> catalog = std::nullopt);
+// without the field load as they always did. Throws LayoutError for an unknown name.
+// Tests use small systems: `catalog` replaces the system's catalogue, and `exactJoints` the exact
+// system's joint table (its placer reads joints from there; Fleischmann has no such table).
+struct TrackSystemOverrides {
+    std::optional<Catalog> catalog;
+    std::optional<ExactJointTable> exactJoints;
+};
+TrackSystem trackSystem(std::string_view name, const TrackSystemOverrides& overrides = {});
 
 // The name of the system that has a piece type called `typeId`, or "" if none does.
 std::string systemOfPieceType(const std::string& typeId);

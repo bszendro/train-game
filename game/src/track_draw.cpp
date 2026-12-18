@@ -14,8 +14,6 @@ using train::Path;
 using train::Segment;
 using train::Vec2;
 
-// The body width, the same for both track systems. A trim strip is as wide.
-constexpr double kBallastWidth = 32.8;
 constexpr float kSleeperAcross = 30.0f;
 constexpr float kSleeperAlong = 3.0f;
 constexpr double kSleeperPitch = 7.5;
@@ -101,12 +99,8 @@ Poly rectCorners(Vec2 c, Vec2 dir, float along, float across) {
 
 // Filled rectangle centred at `c`, `along` mm long in direction `dir`, `across` mm wide.
 void fillRect(const Canvas& v, Vec2 c, Vec2 dir, float along, float across, ImU32 col) {
-    Vec2 n{-dir.y, dir.x};
-    double a = along * 0.5, b = across * 0.5;
-    auto corner = [&](double sa, double sb) {
-        return v.toScreen({c.x + dir.x * a * sa + n.x * b * sb, c.y + dir.y * a * sa + n.y * b * sb});
-    };
-    v.dl->AddQuadFilled(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), col);
+    const Poly r = rectCorners(c, dir, along, across);
+    v.dl->AddQuadFilled(v.toScreen(r[0]), v.toScreen(r[1]), v.toScreen(r[2]), v.toScreen(r[3]), col);
 }
 
 
@@ -140,7 +134,7 @@ void fillClipped(const Canvas& v, const Poly& poly, const std::vector<JointPose>
     std::vector<Poly> pieces{poly};
     for (const JointPose& s : strips) {
         const Vec2 d{std::cos(s.angle), std::sin(s.angle)}, n{-d.y, d.x};
-        const double halfW = kBallastWidth / 2;
+        const double halfW = train::kTrackBodyWidth / 2;
         const Vec2 end{s.pos.x + d.x * train::kTrimStripLength, s.pos.y + d.y * train::kTrimStripLength};
         const Vec2 left{s.pos.x + n.x * halfW, s.pos.y + n.y * halfW};
         const Vec2 right{s.pos.x - n.x * halfW, s.pos.y - n.y * halfW};
@@ -167,9 +161,9 @@ void fillClipped(const Canvas& v, const Poly& poly, const std::vector<JointPose>
 // Like strokePath, but with the strips cut out: the stroke as short quads along the path. Neighbouring
 // quads would show seams with antialiasing, so it is off for them.
 void strokeClipped(const Canvas& v, const TrackPath& tp, float offset, float width, ImU32 col) {
-    constexpr double kStep = 1.0;
+    constexpr double kQuadLength = 1.0;
     const double length = tp.path.length();
-    const int n = std::max(1, static_cast<int>(std::ceil(length / kStep)));
+    const int n = std::max(1, static_cast<int>(std::ceil(length / kQuadLength)));
     const double half = std::max<double>(width, v.minStroke) / 2;
     auto edge = [&](int i, double side) {
         const double t = static_cast<double>(i) / n;
@@ -222,7 +216,8 @@ void forEachPath(const Layout& layout, F&& f) {
     });
 }
 
-// A stroke along the path, with its trim strips cut out.
+// A stroke along the path (the ballast), with its trim strips cut out. Rails are not trimmed: the
+// trim is of the body, the ballast bed and its sleepers (spec, "End faces").
 void stroke(const Canvas& v, const TrackPath& tp, float offset, float width, ImU32 col) {
     if (tp.strips.empty()) strokePath(v, tp.path, offset, width, col);
     else strokeClipped(v, tp, offset, width, col);
@@ -234,7 +229,7 @@ void drawTrack(const DrawTarget& target, const Layout& layout) {
     const Canvas v(target);
 
     forEachPath(layout, [&](const TrackPath& tp) {
-        stroke(v, tp, 0, static_cast<float>(kBallastWidth), kBallast);
+        stroke(v, tp, 0, static_cast<float>(train::kTrackBodyWidth), kBallast);
     });
 
     // Sleepers are spaced from the start of each path, at one pitch per piece: a switch's routes
@@ -256,8 +251,8 @@ void drawTrack(const DrawTarget& target, const Layout& layout) {
     });
 
     forEachPath(layout, [&](const TrackPath& tp) {
-        stroke(v, tp, kRailOffset, kRailWidth, kRail);
-        stroke(v, tp, -kRailOffset, kRailWidth, kRail);
+        strokePath(v, tp.path, kRailOffset, kRailWidth, kRail);
+        strokePath(v, tp.path, -kRailOffset, kRailWidth, kRail);
     });
 
     // The bumper beam of a buffer stop, just beyond the end of its stub.

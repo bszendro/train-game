@@ -1,6 +1,10 @@
 #pragma once
 // Exact joint poses for the exact track system: a position in exact numbers plus a heading index
 // 0..23 (steps of 15 degrees). Kept apart from the shared geometry types.
+#include <map>
+#include <string>
+#include <vector>
+
 #include "train/exact_number.hpp"
 #include "train/geometry.hpp"
 
@@ -32,6 +36,9 @@ struct ExactPose {
         return a.position == b.position && a.heading == b.heading;
     }
 };
+
+// Each exact piece type's joints, in the order of PieceType::joints (A first).
+using ExactJointTable = std::map<std::string, std::vector<ExactPose>>;
 
 // A piece's place: its rotation (0..23) and where its local origin lies.
 struct ExactPlacement {

@@ -1,12 +1,12 @@
 // An exact-system curved switch with a straight on each end, to check the trim ahead of B: C's
-// ballast, sleepers and rails are cut away where the straight at B goes.
+// ballast and sleepers are cut away where the straight at B goes (its rails are not).
 {
   "format": 1,
   "trackSystem": "exact",
   "size": [2000, 1000],
   "pieces": [
     {"id": "in", "type": "G250", "anchor": {"at": [[1600, 0, 0, 0], [1600, 0, 0, 0]], "heading": 0}},
-    {"id": "sw", "type": "BW30L", "state": 0},
+    {"id": "sw", "type": "BW30L", "state": 0, "attach": {"joint": "A", "to": {"piece": "in", "joint": "B"}}},
     {"id": "b", "type": "G250", "attach": {"joint": "A", "to": {"piece": "sw", "joint": "B"}}},
     {"id": "c", "type": "G250", "attach": {"joint": "A", "to": {"piece": "sw", "joint": "C"}}}
   ],

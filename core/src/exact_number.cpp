@@ -9,13 +9,13 @@ namespace {
 
 using Coef = std::array<std::int64_t, 4>;
 constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
-constexpr std::int64_t kMax = std::numeric_limits<std::int64_t>::max();
 
 [[noreturn]] void overflow() { throw ExactError(ExactError::Kind::Overflow, "exact number overflow"); }
 
 std::int64_t add(std::int64_t a, std::int64_t b) {
-    if ((b > 0 && a > kMax - b) || (b < 0 && a < kMin - b)) overflow();
-    return a + b;
+    std::int64_t r;
+    if (__builtin_add_overflow(a, b, &r)) overflow();
+    return r;
 }
 
 std::int64_t neg(std::int64_t a) {
@@ -24,10 +24,8 @@ std::int64_t neg(std::int64_t a) {
 }
 
 std::int64_t mul(std::int64_t a, std::int64_t b) {
-    if (a == 0 || b == 0) return 0;
-    if ((a == -1 && b == kMin) || (b == -1 && a == kMin)) overflow();
-    std::int64_t r = a * b;  // overflow is checked by division below, after excluding the min cases
-    if (r / b != a) overflow();
+    std::int64_t r;
+    if (__builtin_mul_overflow(a, b, &r)) overflow();
     return r;
 }
 
@@ -60,7 +58,9 @@ ExactNumber fromRawProduct(const Coef& raw) {
     return ExactNumber::fromEighths(out[0], out[1], out[2], out[3]);
 }
 
-Coef conjugate(const Coef& x, int s2, int s3) { return {x[0], x[1] * s2, x[2] * s3, x[3] * s2 * s3}; }
+Coef conjugate(const Coef& x, int s2, int s3) {
+    return {x[0], mul(x[1], s2), mul(x[2], s3), mul(x[3], s2 * s3)};
+}
 
 // cos(k * 15 deg) and sin(k * 15 deg) for k = 0..23, in eighths. Every value has quarters at most.
 // cos 15 = (sqrt6 + sqrt2)/4, sin 15 = (sqrt6 - sqrt2)/4; the rest follow by symmetry.
@@ -122,6 +122,10 @@ ExactNumber operator/(const ExactNumber& x, const ExactNumber& y) {
     Coef out{};
     for (int i = 0; i < 4; ++i) {
         std::int64_t scaled = mul(num[i], ExactNumber::kDenominator);
+        if (n == -1) {  // kMin / -1 and kMin % -1 are undefined; negating checks the overflow
+            out[i] = neg(scaled);
+            continue;
+        }
         if (scaled % n != 0) throw ExactError(ExactError::Kind::OffGrid, "exact quotient is off the 1/8 grid");
         out[i] = scaled / n;
     }

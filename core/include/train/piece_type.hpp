@@ -77,6 +77,9 @@ struct DriveBox {
 // A trimmed end: the body of the route `path` (entry < exit) is clipped where it enters the strip
 // ahead of `joint`, as wide as the body and as long as the piece attached there needs, so a plain
 // piece fits against the joint. As with drive boxes, which systems use it is up to the catalogue.
+// A piece's body (its ballast bed) is this wide, the same for every piece of both track systems.
+inline constexpr double kTrackBodyWidth = 32.8;  // mm
+
 inline constexpr double kTrimStripLength = 80.0;  // mm, outward from the joint
 
 struct Trim {
