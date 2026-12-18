@@ -761,21 +761,22 @@ class Svg:
             f.write("\n</svg>\n")
 
 
-def draw_track(canvas, segs, sleepers=True):
-    """Ballast, sleepers and rails along each segment."""
+def draw_track(canvas, segs, sleepers=True, scale=1.0):
+    """Ballast, sleepers and rails along each segment. Segments drawn at a scale other than 1:1
+    pass it, so the widths scale with them."""
     pts_all = [sample(s) for s in segs]
     for pts in pts_all:
-        canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, BODY, 'stroke-linecap="butt"')
+        canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, BODY * scale, 'stroke-linecap="butt"')
     if sleepers:
         for s in segs:
             L = seg_length(s)
-            for x, y, tx, ty in sample(s, step=L / max(1, round(L / 15))):
-                nx, ny = -ty, tx
-                canvas.line((x - 13 * nx, y - 13 * ny), (x + 13 * nx, y + 13 * ny), SLEEPER, 3)
+            for x, y, tx, ty in sample(s, step=L / max(1, round(L / (15 * scale)))):
+                nx, ny = -ty * 13 * scale, tx * 13 * scale
+                canvas.line((x - nx, y - ny), (x + nx, y + ny), SLEEPER, 3 * scale)
     for pts in pts_all:
         for side in (-1, 1):
-            g = side * GAUGE / 2
-            canvas.poly([(x - g * ty, y + g * tx) for x, y, tx, ty in pts], RAIL, 1.6)
+            g = side * GAUGE / 2 * scale
+            canvas.poly([(x - g * ty, y + g * tx) for x, y, tx, ty in pts], RAIL, 1.6 * scale)
 
 
 def joint_marker(canvas, p, h, name, colour="#c0392b", label=True):
@@ -834,9 +835,9 @@ def render_pieces(path_svg, path_png):
         scaled = [scale_seg(s, cx, cy, sc) for s in segs]
         if t.stub:
             scaled.append(("L", P((0, 0)), P((-t.stub, 0))))
-        draw_track(sv, scaled)
+        draw_track(sv, scaled, scale=sc)
         for s in scaled:
-            png.track(s)
+            png.track(s, scale=sc)
         if t.stub:
             a, b = P((-t.stub + 4, -14)), P((-t.stub + 4, 14))
             sv.line(a, b, "#b03a2e", 6)
@@ -1001,14 +1002,14 @@ class Raster:
                     i = 3 * (y * self.W + x)
                     self.buf[i:i + 3] = bytes(col)
 
-    def track(self, seg):
+    def track(self, seg, scale=1.0):
         pts = sample(seg, 1.5 / self.s)
         for x, y, _, _ in pts:
             X, Y = self.px((x, y))
-            self.disk(X, Y, BODY / 2 * self.s, (207, 200, 187))
+            self.disk(X, Y, BODY / 2 * scale * self.s, (207, 200, 187))
         for x, y, tx, ty in pts:
             for side in (-1, 1):
-                g = side * GAUGE / 2
+                g = side * GAUGE / 2 * scale
                 X, Y = self.px((x - g * ty, y + g * tx))
                 self.disk(X, Y, max(0.6, 0.9 * self.s), (59, 59, 59))
 
