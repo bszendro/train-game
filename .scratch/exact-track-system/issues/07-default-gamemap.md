@@ -4,7 +4,7 @@
 
 **Blocked by:** 05, 06
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The map loads with no error, so every connection is exact; no open joints except the two buffer stops' dead ends
 - [ ] Same topology as today: two loops joined by a crossover at each end (the east one mirroring the west), rows a–e, the double slip, the three-way switch and two buffer-stopped sidings
