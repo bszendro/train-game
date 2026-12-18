@@ -47,6 +47,7 @@ train_target_warnings(train_core)
 add_executable(core_tests
   core/tests/camera_tests.cpp
   core/tests/catalog_tests.cpp
+  core/tests/default_map_tests.cpp
   core/tests/drive_box_tests.cpp
   core/tests/exact_catalog_tests.cpp
   core/tests/exact_loader_tests.cpp
@@ -60,6 +61,7 @@ add_executable(core_tests
   core/tests/tolerance_tests.cpp)
 target_link_libraries(core_tests PRIVATE train_core Catch2::Catch2WithMain)
 target_include_directories(core_tests PRIVATE core/tests)
+target_compile_definitions(core_tests PRIVATE GAMEMAPS_DIR="${CMAKE_SOURCE_DIR}/gamemaps")
 train_target_warnings(core_tests)
 include(Catch)
 catch_discover_tests(core_tests)

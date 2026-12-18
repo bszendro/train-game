@@ -1,0 +1,148 @@
+// The whole of Gleisplan.jpg: two loops joined at each end by a 6174/6175 crossover, and the
+// station and siding tracks on the bottom side. The bottom side has five rows, a (top, inside the
+// loops) to e (bottom, outside); c is the inner loop's bottom row and d the outer loop's.
+// Not every joint can meet; these connections are made anyway and show a jump:
+//   - the outer loop's 13.106 mm gap, split in two 6.553 mm ones at both ends of row d
+//   - 6157 C <-> 6164 D, about 8.4 mm
+//   - row e's 6170 C <-> 6164 C, about 0.9 mm
+//   - row b's 6138 <-> 6157 D, about 0.3 mm
+// The locomotive runs clockwise on the outer loop. Switch state 0 = B (6164: crossing), 1 = C
+// (6164: branch-off), 2 = D (6157 only).
+// Lengths in mm, angles in degrees (CCW, y up).
+{
+  "format": 1,
+  "size": [2950, 1046.352],
+  "pieces": [
+    // Outer loop, built counter-clockwise. Row d, its bottom row, west to east. It starts in line
+    // with row c, which leaves a 6.553 mm gap at each of its ends.
+    {"id": "sw-d-west", "type": "6171", "at": [475, 142.332, 0]},
+    {"type": "6114"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6114"},
+    {"id": "slip", "type": "6164"},
+    {"id": "d-last", "type": "6101"},
+
+    // Right end, bottom to top.
+    {"id": "right-first", "type": "6125", "at": [2481.553, 142.332, 0]},
+    {"id": "sw-right-outer", "type": "6175", "state": 1, "attach": {"joint": "C"}},
+    {"type": "6122"},
+    {"type": "6127"},
+    {"type": "6125"},
+    {"type": "6125"},
+
+    // Top row, right to left.
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"id": "top-left", "type": "6101"},
+
+    // Left end, top to bottom.
+    {"type": "6125"},
+    {"type": "6125"},
+    {"type": "6127"},
+    {"type": "6122"},
+    {"id": "sw-left-outer", "type": "6174", "state": 1},
+    {"id": "outer-last", "type": "6125", "attach": {"to": {"piece": "sw-left-outer", "joint": "C"}}},
+
+    // Inner loop, from the right crossover (outer switch B <-> inner switch C): right end upwards.
+    {"id": "sw-right-inner", "type": "6174", "attach": {"joint": "C", "to": {"piece": "sw-right-outer", "joint": "B"}}},
+    {"type": "6120", "attach": {"to": {"piece": "sw-right-inner", "joint": "B"}}},
+    {"type": "6122"},
+    {"type": "6122"},
+    {"type": "6120"},
+    {"type": "6120"},
+
+    // Top row.
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+
+    // Left end.
+    {"type": "6120"},
+    {"type": "6120"},
+    {"type": "6122"},
+    {"type": "6122"},
+    {"type": "6120"},
+    {"id": "sw-left-inner", "type": "6175", "attach": {"joint": "B"}},
+
+    // Row c, the inner loop's bottom row, west to east. The 6157 lies with its root at the east
+    // end: its left branch (C) points at row d, its right branch (D) at row b.
+    // The 6170's box is flipped: unflipped it would sit on row d's 6171 box.
+    {"id": "sw-c-west", "type": "6170", "flipDriveBox": true},
+    {"type": "6114"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6114"},
+    {"id": "three-way", "type": "6157", "attach": {"joint": "B"}},
+
+    // The diagonal 6171 on row c's 6170: straight on to row a, branch back to row b.
+    {"id": "sw-diag", "type": "6171", "attach": {"to": {"piece": "sw-c-west", "joint": "C"}}},
+
+    // Row a, a siding from the diagonal's straight to a buffer stop.
+    {"type": "6138", "attach": {"joint": "B"}},
+    {"type": "6114"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6138"},
+    {"type": "6116"},
+
+    // Row b, from the diagonal's branch into the 6157.
+    {"type": "6114", "attach": {"to": {"piece": "sw-diag", "joint": "C"}}},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6103"},
+    {"id": "b-last", "type": "6138", "attach": {"joint": "B"}},
+
+    // Row e, a siding from row d's 6171 branch to a buffer stop. Its 6170 branches into the 6164.
+    {"type": "6138", "attach": {"to": {"piece": "sw-d-west", "joint": "C"}}},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6101"},
+    {"type": "6103"},
+    {"type": "6114"},
+    {"id": "sw-e", "type": "6170"},
+    {"type": "6103"},
+    {"type": "6103"},
+    {"type": "6101"},
+    {"type": "6116"}
+  ],
+  "connections": [
+    [ { "piece": "outer-last", "joint": "B" }, { "piece": "sw-d-west", "joint": "A" } ],
+    [ { "piece": "d-last", "joint": "B" }, { "piece": "right-first", "joint": "A" } ],
+    [ { "piece": "three-way", "joint": "A" }, { "piece": "sw-right-inner", "joint": "A" } ],
+    [ { "piece": "sw-left-outer", "joint": "B" }, { "piece": "sw-left-inner", "joint": "C" } ],
+    [ { "piece": "three-way", "joint": "C" }, { "piece": "slip", "joint": "D" } ],
+    [ { "piece": "sw-e", "joint": "C" }, { "piece": "slip", "joint": "C" } ],
+    [ { "piece": "b-last", "joint": "A" }, { "piece": "three-way", "joint": "D" } ]
+  ],
+  "train": { "start": { "piece": "top-left", "entry": "B", "distance": 100 }, "speed": 300 }
+}

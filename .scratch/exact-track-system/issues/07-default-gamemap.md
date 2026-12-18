@@ -4,9 +4,13 @@
 
 **Blocked by:** 05, 06
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] The map loads with no error, so every connection is exact; no open joints except the two buffer stops' dead ends
-- [ ] Same topology as today: two loops joined by a crossover at each end (the east one mirroring the west), rows a–e, the double slip, the three-way switch and two buffer-stopped sidings
-- [ ] Switch states and the train's start chosen so the locomotive runs round the outer loop, as today
-- [ ] Manual check per `docs/agents/manual-testing.md`, recorded in `testing-log/`: screenshots of the whole map and of both crossovers, the locomotive running through each crossover and the station rows, and the switch dump lines
+- [x] The map loads with no error, so every connection is exact; no open joints except the two buffer stops' dead ends
+- [x] Same topology as today: two loops joined by a crossover at each end (the east one mirroring the west), rows a–e, the double slip, the three-way switch and two buffer-stopped sidings
+- [x] Switch states and the train's start chosen so the locomotive runs round the outer loop, as today
+- [x] Manual check per `docs/agents/manual-testing.md`, recorded in `testing-log/`: screenshots of the whole map and of both crossovers, the locomotive running through each crossover and the station rows, and the switch dump lines
+
+## Answer
+
+`gamemaps/default.json` is now the prototype's default layout on the exact system (75 pieces, anchor at (500, 200) mm so the map fits inside `size` [3000, 1100], six declared connections, all exact, only the two buffer-stop dead ends open). The two outer curved switches are in state 1 so the locomotive, started on the outer top row entering at B, runs clockwise round the outer loop through both crossovers. The old map is `gamemaps/fleischmann-default.json`. `core/tests/default_map_tests.cpp` checks both load. Manual check records: `/workspace/testing-log/ticket-07/`.
