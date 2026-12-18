@@ -219,15 +219,17 @@ def fpt(p):
 # Design constants. Free (rational) choices first, then what follows from them exactly.
 
 R1 = Q(F(713, 2))       # 356.5 mm, as Fleischmann's 6120
-SLIP = 200              # double slip / crossing length: its diagonal joints lie at ±100 along x
-HALF = Q(SLIP // 2) * (2 - SQ3)   # half the track spacing: 100·tan 15° = 100(2 − √3) ≈ 26.795
-D = HALF * 2                      # track spacing: 200(2 − √3) = 400 − 200√3 ≈ 53.590
-R2 = R1 + D                       # ≈ 410.09, concentric with R1
-SWITCH = 200            # standard switch and counter curve length along the track
+BASE = 250              # the base length: straights, switches, counter curves and the slip
+SLIP = BASE             # double slip / crossing length: its diagonal joints lie at ±125 along x
+HALF = Q(SLIP // 2) * (2 - SQ3)   # half the track spacing: 125·tan 15° = 125(2 − √3) ≈ 33.494
+D = HALF * 2                      # track spacing: 250(2 − √3) = 500 − 250√3 ≈ 66.987
+R2 = R1 + D                       # ≈ 423.49, concentric with R1
+SWITCH = BASE           # standard switch and counter curve length along the track
+BODY = 33               # a piece's body (ballast bed) width: neighbours at a joint must not overlap
 STUB = 50               # buffer stop drawn length
 
-assert float(D) > 53.58 and float(D) < 53.60
-# tan 15° = 2 − √3, so (100, HALF) points exactly along 15°: 100·sin 15° == HALF·cos 15°.
+assert float(D) > 66.98 and float(D) < 66.99
+# tan 15° = 2 − √3, so (125, HALF) points exactly along 15°: 125·sin 15° == HALF·cos 15°.
 assert Q(SLIP // 2) * SIN[2] == HALF * COS[2]
 
 
@@ -398,21 +400,21 @@ def curve(id, r, k, rname):
 
 def counter(id, side):
     return PieceType(
-        id, f"Counter curve {'left' if side > 0 else 'right'}, 200 mm along, 15°: "
+        id, f"Counter curve {'left' if side > 0 else 'right'}, {SWITCH} mm along, 15°: "
         "brings a switch branch back parallel at the track spacing",
         {"A": ((0, 0), 24), "B": ((SWITCH, side * HALF), 2 * side)}, [("A", "B")])
 
 
 def std_switch(id, side):
     return PieceType(
-        id, f"Standard switch {'left' if side > 0 else 'right'}, 200 mm, 15°",
+        id, f"Standard switch {'left' if side > 0 else 'right'}, {SWITCH} mm, 15°",
         {"A": ((0, 0), 24), "B": ((SWITCH, 0), 0), "C": ((SWITCH, side * HALF), 2 * side)},
         [("A", "B"), ("A", "C")], ["A→B", "A→C"])
 
 
 def three_way(id):
     return PieceType(
-        id, "Three-way switch, 200 mm, 15° each side",
+        id, f"Three-way switch, {SWITCH} mm, 15° each side",
         {"A": ((0, 0), 24), "B": ((SWITCH, 0), 0), "C": ((SWITCH, HALF), 2),
          "D": ((SWITCH, -HALF), -2)},
         [("A", "B"), ("A", "C"), ("A", "D")], ["A→B", "A→C (left)", "A→D (right)"])
@@ -468,7 +470,7 @@ def buffer_stop(id):
 
 
 CATALOG = {t.id: t for t in [
-    straight("G200", 200), straight("G100", 100),
+    straight("G250", 250),
     curve("R1-30", R1, 4, "R1"), curve("R1-15", R1, 2, "R1"),
     curve("R2-30", R2, 4, "R2"), curve("R2-15", R2, 2, "R2"),
     counter("GK15L", 1), counter("GK15R", -1),
@@ -573,13 +575,13 @@ def default_layout():
     # Row c, west to east. The anchor: the inner loop's west curved switch, root at the origin.
     L.anchor("BWI", (0, 0), 24, "bwi-west")           # root east; B and C curve away west
     L.attach("W15L", to=("bwi-west", "A"), pid="sw-c-west")    # root to root; C → row b
-    L.chain(*["G200"] * 8)
+    L.chain(*["G250"] * 6)
     L.attach("DW15", joint="B", pid="three-way")      # root east; C → row d slip, D → row b
     L.attach("R1-30", to=("three-way", "A"))          # east end, inner: 0° → 30°
     L.attach("BWI", joint="B", pid="bwi-east")        # 30° → 75°, root up the curve
     L.attach("R1-15", to=("bwi-east", "A"))
     L.chain(*["R1-30"] * 3)                            # to the top
-    L.chain(*["G200"] * 10)                            # top row, inner, westwards
+    L.chain(*["G250"] * 8)                             # top row, inner, westwards
     L.chain("R1-15", *["R1-30"] * 4)                   # west end, inner, down to the BWI's B
     L.connect((L.last, "B"), ("bwi-west", "B"))       # inner loop closes
 
@@ -587,14 +589,14 @@ def default_layout():
     L.attach("BWO", joint="C", to=("bwi-west", "C"), pid="bwo-west")   # root 75° up the curve
     L.attach("R2-30", to=("bwo-west", "B"))           # down to row d
     L.attach("W15R", pid="sw-d-west")                 # row d; C → row e
-    L.chain(*["G200"] * 7)
+    L.chain(*["G250"] * 5)
     L.attach("DKW15", pid="slip")
-    L.attach("G200", to=("slip", "B"))
+    L.attach("G250", to=("slip", "B"))
     # East end: the west end's crossover turned by 75°; the outer switch's root is at row d.
     L.attach("BWO", pid="bwo-east")
     L.attach("R2-15", to=("bwo-east", "B"))
     L.chain(*["R2-30"] * 4)                            # to the top
-    L.chain(*["G200"] * 10)                            # top row, outer
+    L.chain(*["G250"] * 8)                             # top row, outer
     L.chain("R2-15", *["R2-30"] * 3)                   # down the west end
     L.connect((L.last, "B"), ("bwo-west", "A"))       # outer loop closes
     L.connect(("bwo-east", "C"), ("bwi-east", "C"))   # east crossover meets
@@ -603,24 +605,24 @@ def default_layout():
     # Row b: from sw-c-west's branch, a counter curve back to parallel, then a switch to row a.
     L.attach("GK15L", joint="B", to=("sw-c-west", "C"))
     L.attach("W15L", to=(L.last, "A"), pid="sw-b")
-    L.chain(*["G200"] * 5)
+    L.chain(*["G250"] * 3)
     L.attach("GK15R", pid="b-last")
     L.connect(("b-last", "B"), ("three-way", "D"))
 
     # Row a: a siding from row b's switch, ending in a counter curve and a buffer stop.
     L.attach("GK15L", joint="B", to=("sw-b", "C"))
-    L.attach("G200", to=(L.last, "A"))
-    L.chain("G200", "G200")
+    L.attach("G250", to=(L.last, "A"))
+    L.chain("G250")
     L.attach("GK15L")
     L.attach("P")
 
     # Row e: a siding from row d's switch; its switch branches into the slip.
     L.attach("GK15R", joint="B", to=("sw-d-west", "C"))
-    L.attach("G200", to=(L.last, "A"))
-    L.chain("G200", "G200", "G200", "G200")
+    L.attach("G250", to=(L.last, "A"))
+    L.chain("G250", "G250")
     L.attach("W15L", pid="sw-e")
     L.connect(("sw-e", "C"), ("slip", "C"))
-    L.chain("G200", "G200")
+    L.chain("G250", "G250")
     L.attach("P")
     return L
 
@@ -635,6 +637,50 @@ def on_circle_check(L, centre, radius, pids):
             if not (dx * dx + dy * dy == r2):
                 return False, (pid, j)
     return True, None
+
+
+# ---------------------------------------------------------------------------------------------
+# Clearance at joints. Real pieces have bodies (a ballast bed BODY wide, ending square to the
+# track), so the pieces attached to two neighbouring joints of one piece must not overlap. Model
+# each neighbour as a rectangle BODY wide and BODY long, starting at its joint, and check every
+# pair of joints of every piece type. The bound this enforces: a joint h to the side of another,
+# turned by θ, clears it when h ≥ (BODY/2)(1 + cos θ).
+
+def neighbour_box(p, h):
+    a = math.radians(7.5 * h)
+    t, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    x, y = fpt(p)
+    w = BODY / 2
+    return [(x + u * t[0] + v * n[0], y + u * t[1] + v * n[1]) for u, v in ((0, -w), (BODY, -w), (BODY, w), (0, w))]
+
+
+def overlap_depth(P, R):
+    """How far two convex polygons overlap (separating axis theorem); <= 0 means they don't."""
+    depth = math.inf
+    for poly in (P, R):
+        for i in range(len(poly)):
+            (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+            ax = (y0 - y1, x1 - x0)
+            n = math.hypot(*ax)
+            ax = (ax[0] / n, ax[1] / n)
+            pp = [q[0] * ax[0] + q[1] * ax[1] for q in P]
+            rr = [q[0] * ax[0] + q[1] * ax[1] for q in R]
+            depth = min(depth, min(max(pp), max(rr)) - max(min(pp), min(rr)))
+    return depth
+
+
+def clearance_check():
+    """(ok, [(type id, joint, joint, overlap mm)]) over every pair of joints of every piece type."""
+    bad = []
+    for t in CATALOG.values():
+        js = list(t.joints.items())
+        for i in range(len(js)):
+            for j in range(i + 1, len(js)):
+                (n1, (p1, h1)), (n2, (p2, h2)) = js[i], js[j]
+                d = overlap_depth(neighbour_box(p1, h1), neighbour_box(p2, h2))
+                if d > 1e-9:
+                    bad.append((t.id, n1, n2, d))
+    return not bad, bad
 
 
 # ---------------------------------------------------------------------------------------------
@@ -719,7 +765,7 @@ def draw_track(canvas, segs, sleepers=True):
     """Ballast, sleepers and rails along each segment."""
     pts_all = [sample(s) for s in segs]
     for pts in pts_all:
-        canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, 32, 'stroke-linecap="butt"')
+        canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, BODY, 'stroke-linecap="butt"')
     if sleepers:
         for s in segs:
             L = seg_length(s)
@@ -959,7 +1005,7 @@ class Raster:
         pts = sample(seg, 1.5 / self.s)
         for x, y, _, _ in pts:
             X, Y = self.px((x, y))
-            self.disk(X, Y, 15 * self.s, (207, 200, 187))
+            self.disk(X, Y, BODY / 2 * self.s, (207, 200, 187))
         for x, y, tx, ty in pts:
             for side in (-1, 1):
                 g = side * GAUGE / 2
@@ -998,7 +1044,10 @@ def main():
                        for (a, b), (_, r) in t.paths.items())
         print(f"  {t.id:6} {rs}")
 
-    ok = True
+    ok, bad = clearance_check()
+    print(f"\nClearance at joints (body {BODY} mm): {'all clear' if ok else 'OVERLAPS'}")
+    for tid, a, b, d in bad:
+        print(f"  {tid}: neighbours at {a} and {b} overlap by {d:.2f} mm")
     L = default_layout()
     good, report = L.check()
     ok &= good
