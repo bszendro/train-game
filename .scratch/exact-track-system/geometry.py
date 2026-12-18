@@ -479,6 +479,23 @@ class Layout:
         return reduce(lambda x, y: x * y // math.gcd(x, y), ds, 1)
 
 
+GLOBAL_DENOMINATOR = 8
+
+
+def catalog_denominator():
+    """LCM of the denominators of every catalogue joint, turned to each of the N headings.
+
+    A placed joint is the anchor plus a sum of such vectors, so this bounds every layout's denominator.
+    """
+    ds = [1]
+    for t in CATALOG.values():
+        for j in t.joints.values():
+            for k in range(N):
+                p = rot(k, j[0])
+                ds += p[0].denominators() + p[1].denominators()
+    return reduce(lambda x, y: x * y // math.gcd(x, y), ds, 1)
+
+
 def default_layout():
     """The new default: Gleisplan.jpg's topology on the exact system, built counter-clockwise.
 
@@ -1257,7 +1274,14 @@ def main():
         print(f"  {a[0]}.{a[1]} <-> {b[0]}.{b[1]}: exact={exact} gap={gap:.3g} mm at "
               f"({float(p[0]):.3f}, {float(p[1]):.3f})")
     print("  open joints:", L.open_joints())
-    print("  global denominator of all joint coefficients:", L.denominator())
+    d = L.denominator()
+    ok &= GLOBAL_DENOMINATOR % d == 0
+    print(f"  global denominator of all joint coefficients: {d} (divides {GLOBAL_DENOMINATOR}: "
+          f"{GLOBAL_DENOMINATOR % d == 0})")
+    d = catalog_denominator()
+    ok &= d == GLOBAL_DENOMINATOR
+    print(f"  every catalogue joint at all {N} headings: denominator {d}, so any layout anchored on the "
+          f"1/{GLOBAL_DENOMINATOR} mm grid stays on it: {d == GLOBAL_DENOMINATOR}")
 
     render_pieces(os.path.join(OUT, "pieces.svg"), os.path.join(OUT, "pieces.png"))
     gaps = neighbour_gaps(L)

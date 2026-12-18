@@ -1,6 +1,6 @@
 # Spec: an exact track system
 
-Status: proposal, for review with the drawings in [drawings/](drawings/). Written 2026-12-17, revised 2026-12-18 three times:
+Settled in grilling sessions on 2026-12-17 and 2026-12-18, with the drawings in [drawings/](drawings/). The build tickets are in `issues/`, numbered in dependency order. Work the frontier: any ticket whose blockers are all done. Revised on 2026-12-18 three times:
 - 7.5° headings and a 75° curved-switch crossover;
 - a 250 mm base length and a body width, so that pieces fit side by side at every joint, and G50 is gone;
 - Fleischmann-style curved switches (BW30L/BW30R) and an east crossover that mirrors the west one, as in `Gleisplan.jpg`. That brought headings back to 15°, the body width to 32.8 mm, and a rule that every end of a piece is clean (*End faces*).
@@ -30,13 +30,13 @@ These were agreed in grilling sessions on 2026-12-17 and 2026-12-18.
 8. **Same topology for the default layout** as today's: two loops joined by a crossover at each end, rows a–e, the double slip, the three-way switch and two buffer-stopped sidings. The footprint may drift a little.
 8a. **The east crossover mirrors the west one** about the layout's vertical centre line, as in `Gleisplan.jpg`. Both ends are built from the same two curved switch types, one left and one right.
 9. **Descriptive piece type IDs** (below). These are not real article numbers. Märklin C was considered as a reference and rejected: it is not a pure 15° system, because its switches are 24.3° and it uses 5.7°/7.5° filler curves. It has the same "almost closes" problem as Fleischmann, only smaller.
-10. **Storage.** A coordinate is four integers over one global denominator. A heading is an integer from 0 to 23 (steps of 15°). Floating point is used only for drawing.
+10. **Storage.** A coordinate is four integers over one global denominator, **8**: coefficients are in eighths of a millimetre (see *The number system*). A heading is an integer from 0 to 23 (steps of 15°). Floating point is used only for drawing.
 
 ## The number system
 
-The field is ℚ(√2, √3), of degree 4 over ℚ, with basis 1, √2, √3, √6. It holds cos 15° = (√6 + √2)/4 and sin 15° = (√6 − √2)/4, so the cosine and sine of every multiple of 15° are built from these by exact rotation. Division works too: multiplying by the three conjugates (flip the sign of √2, of √3, or of both) makes the denominator rational.
+The field is ℚ(√2, √3), of degree 4 over ℚ, with basis 1, √2, √3, √6. It holds cos 15° = (√6 + √2)/4 and sin 15° = (√6 − √2)/4, so the cosine and sine of every multiple of 15° are built from these by exact rotation. Division works too: multiplying by the three conjugates (flip the sign of √2, of √3, or of both) makes the denominator rational. In storage, a quotient must land back on the global denominator's grid; one that doesn't is an error.
 
-A placed joint's position is the anchor plus a sum of each piece's local joint vectors, each turned once by its piece's rotation. Rotations never compound, because a rotation is just an integer k from 0 to 23. So one global denominator is enough. For this catalogue and layout it is **4**: every joint has coefficients in quarters of a millimetre (`geometry.py` checks this), provided the anchor's position does too. Equality is exact, because 1, √2, √3 and √6 are linearly independent over ℚ, so two numbers are equal exactly when their coefficients are.
+A placed joint's position is the anchor plus a sum of each piece's local joint vectors, each turned once by its piece's rotation. Rotations never compound, because a rotation is just an integer k from 0 to 23. So one global denominator is enough. It is **8**: every catalogue joint, turned to each of the 24 headings, has coefficients in eighths of a millimetre (`geometry.py` checks this), so every joint of every layout does too, provided the anchor's position does. R1-15 and R2-15 need eighths as they stand, and the 30° curves and curved switches need them at some headings. The default layout happens to stay on quarters. Equality is exact, because 1, √2, √3 and √6 are linearly independent over ℚ, so two numbers are equal exactly when their coefficients are.
 
 ## Design constants
 
@@ -122,7 +122,7 @@ See [drawings/layout.svg](drawings/layout.svg). It has 75 pieces and was built c
 | Row a | GK15L from row b 750–1000 · 2 × G250 · GK15L curving up 1500–1750 · P |
 | Row e | GK15R from row d 250–500 · 3 × G250 · W15L into the slip's C 1250–1500 · 2 × G250 · P |
 
-**Checked exactly** by `geometry.py`. All 80 connections are exact, there are no open joints, and the global denominator is 4. The six declared connections each show a gap of exactly 0:
+**Checked exactly** by `geometry.py`. All 80 connections are exact, there are no open joints, and every joint is in quarters of a millimetre, within the global denominator of 8. The six declared connections each show a gap of exactly 0:
 - the inner loop closing (back at the anchor)
 - the outer loop closing at the west outer switch's root
 - the east crossover
@@ -158,12 +158,12 @@ Fleischmann may be retired later (decision 2), so the two systems must stay sepa
 2. **G50.** Resolved 2026-12-18 by the 250 mm base length: every row fills with G250, and G50, G200 and G100 are gone from the catalogue. (A 200 mm slip was tried first. It also filled the rows, but it cut h to 26.8 mm, too little for neighbouring pieces to clear at the switch and slip ends.) A half-length G125 can be added if a layout needs one.
 3. **Drive boxes** for the new switches and the slip are not placed yet.
 
-## Follow-ups (tickets, after review)
+## Tickets
 
-- An ADR for the exact track system, superseding ADR-0002's "no gap checks" for maps in that system.
-- `GLOSSARY.md`: add *track system*, *anchor piece* and *trim*. Piece type IDs are no longer always Fleischmann numbers.
-- Core: an exact number type for ℚ(√2, √3), four integer coefficients over one denominator (4 for this catalogue), with overflow checks and exact division, built test-first with the `tdd` skill. Exact joint poses (position plus a heading index from 0 to 23) for the new catalogue, with paths fitted in `double`.
-- The catalogue: the new piece types, with drive boxes and the curved switches' trims.
-- The loader: map format support for one anchor plus exact connection checks, with a mismatch as a load error. It has to tell which track system a map uses.
-- The game's drawn ballast: draw it 32.8 mm wide, the body width, instead of `kBallastWidth` = 40 in `game/src/track_draw.cpp`, and draw the curved switches' C ballast trimmed ahead of B. Otherwise the game shows overlapping corners at every switch and slip end. One width for both track systems: Fleischmann's 6164 ends clear at 32.8 mm, and its 6170/6171 ends overlap by about 0.3 mm, against 6.5 mm today. Recheck drive box offsets that were set against the 40 mm ballast (the 6164's box at 40 mm). Check with screenshots per `docs/agents/manual-testing.md`. Do this after the catalogue and loader, or with the new default GameMap.
-- A new default GameMap built from this layout, then a manual check per `docs/agents/manual-testing.md`.
+1. [ADR for the exact track system](issues/01-adr-exact-track-system.md)
+2. [Glossary terms for the exact track system](issues/02-glossary-terms.md)
+3. [Exact numbers and exact joint poses in core](issues/03-exact-numbers-and-poses.md)
+4. [The exact system's piece types](issues/04-exact-catalogue.md)
+5. [Loading exact-system GameMaps](issues/05-loader.md)
+6. [Draw the ballast at the body width, with the curved switches' trim](issues/06-ballast-width-and-trim.md)
+7. [The new default GameMap on the exact system](issues/07-default-gamemap.md)

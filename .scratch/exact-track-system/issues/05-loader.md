@@ -7,7 +7,7 @@
 **Status:** ready-for-agent
 
 - [ ] A map-level field names the track system; a missing field means Fleischmann, so every existing map loads unchanged
-- [ ] Exact maps: the anchor's position is exact (coefficients over the global denominator), its heading an index from 0 to 23; other pieces use the existing `attach` syntax. No piece but the anchor may have an absolute pose
+- [ ] Exact maps: the anchor piece has `"anchor": {"at": [[a, b, c, d], [a, b, c, d]], "heading": k}`, its x and y as integer coefficients of 1, √2, √3 and √6 in eighths of a millimetre, and k an index from 0 to 23 (steps of 15°). Other pieces use the existing `attach` syntax. No piece but the anchor may have an absolute pose, and `at` with floats is a load error in an exact map
 - [ ] Test-first, on a small exact test catalogue or the real one: a loop that closes loads; a declared connection that misses by any amount, a heading that is off by 15°, a second anchor, and a piece type from the other system are each a load error naming the pieces and joints
 - [ ] Mixing piece types from both systems in one map is a load error
 - [ ] The track system is chosen in one place, from the map's field: it picks the catalogue and the placement mode, and nothing else in the loader, `Layout`, movement or drawing asks which system a map uses (see [Keeping the systems apart](../spec.md#keeping-the-systems-apart))

@@ -1,6 +1,6 @@
 # 02: Glossary terms for the exact track system
 
-**What to build:** `GLOSSARY.md` gains the terms the exact track system introduces, and the piece type entry no longer implies every ID is a Fleischmann number. See [the spec](../spec.md#follow-ups-tickets-after-review).
+**What to build:** `GLOSSARY.md` gains the terms the exact track system introduces, and the piece type entry no longer implies every ID is a Fleischmann number. See [the spec](../spec.md#decisions), decisions 2, 6 and 7a, and [End faces](../spec.md#design-constants).
 
 **Blocked by:** none
 

@@ -1,6 +1,6 @@
 # 06: Draw the ballast at the body width, with the curved switches' trim
 
-**What to build:** the game draws every piece's ballast 32.8 mm wide, the body width, instead of `kBallastWidth` = 40 in `game/src/track_draw.cpp`. Exact-system curved switches draw their C ballast trimmed in the strip ahead of B. Otherwise the game shows overlapping corners at every switch and slip end. See [the spec](../spec.md#follow-ups-tickets-after-review) and the trim detail in [drawings/layout.svg](../drawings/layout.svg).
+**What to build:** the game draws every piece's ballast 32.8 mm wide, the body width, instead of `kBallastWidth` = 40 in `game/src/track_draw.cpp`. Exact-system curved switches draw their C ballast trimmed in the strip ahead of B. Otherwise the game shows overlapping corners at every switch and slip end. See [the spec](../spec.md#design-constants) (*Body width* and *End faces*) and the trim detail in [drawings/layout.svg](../drawings/layout.svg).
 
 **Blocked by:** 04, 05
 
