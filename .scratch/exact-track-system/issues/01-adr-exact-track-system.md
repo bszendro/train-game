@@ -4,8 +4,12 @@
 
 **Blocked by:** none
 
-**Status:** claimed
+**Status:** resolved
 
-- [ ] The ADR states the decision, the reason (the outer-loop research: Fleischmann's geometry can't close exactly) and the consequences: two track systems side by side; exact numbers in ℚ(√2, √3) stored as four integers over one denominator; 15° headings; joints exact, paths fitted in floating point; one anchor per layout
-- [ ] ADR-0002 gets a short note that it holds for Fleischmann maps and is superseded for exact-system maps, with a link to the new ADR
-- [ ] Follows `docs/agents/domain.md` and the existing ADRs' format
+- [x] The ADR states the decision, the reason (the outer-loop research: Fleischmann's geometry can't close exactly) and the consequences: two track systems side by side; exact numbers in ℚ(√2, √3) stored as four integers over one denominator; 15° headings; joints exact, paths fitted in floating point; one anchor per layout
+- [x] ADR-0002 gets a short note that it holds for Fleischmann maps and is superseded for exact-system maps, with a link to the new ADR
+- [x] Follows `docs/agents/domain.md` and the existing ADRs' format
+
+## Answer
+
+Added [ADR-0003](../../../docs/adr/0003-exact-track-system.md): exact-system maps place joints by attachment from one anchor and check every connection by exact equality (load error on mismatch), because Fleischmann's geometry can't close exactly. It lists the consequences: two systems side by side, ℚ(√2, √3) numbers as four integers over denominator 8, 15° headings, joints exact and paths fitted in floating point, one anchor per layout. ADR-0002 now carries a note that it holds for Fleischmann maps only.
