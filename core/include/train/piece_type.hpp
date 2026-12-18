@@ -74,12 +74,21 @@ struct DriveBox {
     int selects = 1;           // a state other than 0
 };
 
+// A trimmed end: the body of the route `path` (entry < exit) is clipped where it enters the strip
+// ahead of `joint`, as wide as the body and as long as the piece attached there needs, so a plain
+// piece fits against the joint. As with drive boxes, which systems use it is up to the catalogue.
+struct Trim {
+    int joint;
+    std::pair<int, int> path;
+};
+
 struct PieceType {
     std::string id;
     std::vector<Joint> joints;
     std::map<std::pair<int, int>, Path> paths;  // (entry, exit); reverses are always present
     std::vector<State> states;
     std::vector<DriveBox> driveBoxes;  // switches only
+    std::vector<Trim> trims;           // ends whose route bodies are clipped; usually none
     // Look of a piece with no path (a buffer stop): mm of track drawn from joint A into the
     // piece, ending in a bumper beam. 0 = none.
     double stubLength = 0;

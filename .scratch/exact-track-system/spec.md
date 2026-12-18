@@ -104,7 +104,16 @@ Every crossover curve is R1. The east crossover is the west one mirrored about t
 
 **Path fitting** (`fit()` in the script). Given two joint poses, the script tries an arc then a straight, then a straight then an arc, solving a 2 × 2 linear system for the radius and length. If neither gives a positive radius and length, it falls back to a biarc. Paths affect only how pieces look and how the train moves along them. They never move a joint.
 
-States, drive boxes and joint naming follow the existing switch conventions in `catalog.cpp`: state 0 is A→B, then A→C and A→D. The double slip's states are "crossing" and "branch". Drive box positions are not designed yet.
+States, drive boxes and joint naming follow the existing switch conventions in `catalog.cpp`: state 0 is A→B, then A→C and A→D. The double slip's states are "crossing" and "branch". Drive boxes (decided in ticket 04; Fleischmann's conventions, in the piece's local frame, centre in mm) are 50 × 14 mm and lie clear of every route's body and of the trim strip by more than the 4 mm click slack:
+
+| Piece | Box centre | Selects | Body edge to box |
+|---|---|---|---|
+| W15L / W15R | (60, −37) / (60, 37): beside the root half, away from the branch | A→C | 13.6 mm |
+| DW15 | (60, 37) selects A→C (left); (60, −37) selects A→D (right) | | 9.7 mm |
+| DKW15 | (125, 40): the middle, on D's side. At 37 it would be within the click slack of A→D's body | "branch" | 4.4 mm |
+| BW30L / BW30R | (65.91, −31.44) / (65.91, 31.44): 37 mm outside the A→B arc, 60 mm along it from A | A→C | 4.6 mm |
+
+The box clearance also leaves the neighbouring track row (67 mm away) clear of the slip's box (its outer edge stops 3.6 mm short of the neighbour's body).
 
 ## The proposed default layout
 
@@ -156,7 +165,7 @@ Fleischmann may be retired later (decision 2), so the two systems must stay sepa
 
 1. **The crossover curve.** Resolved 2026-12-18: the Fleischmann-style curved switches use R1 throughout, and the ≈ 301 mm curve of the earlier BWO is gone.
 2. **G50.** Resolved 2026-12-18 by the 250 mm base length: every row fills with G250, and G50, G200 and G100 are gone from the catalogue. (A 200 mm slip was tried first. It also filled the rows, but it cut h to 26.8 mm, too little for neighbouring pieces to clear at the switch and slip ends.) A half-length G125 can be added if a layout needs one.
-3. **Drive boxes** for the new switches and the slip are not placed yet.
+3. **Drive boxes** for the new switches and the slip. Resolved 2026-12-18 (ticket 04): see the table in *Piece types*.
 
 ## Tickets
 
