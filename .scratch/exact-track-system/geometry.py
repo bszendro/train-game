@@ -219,16 +219,16 @@ def fpt(p):
 # Design constants. Free (rational) choices first, then what follows from them exactly.
 
 R1 = Q(F(713, 2))       # 356.5 mm, as Fleischmann's 6120
-SLIP = 250              # double slip / crossing length: its diagonal joints lie at ±125 along x
-HALF = Q(SLIP // 2) * (2 - SQ3)   # half the track spacing: 125·tan 15° = 125(2 − √3) ≈ 33.494
-D = HALF * 2                      # track spacing: 250(2 − √3) = 500 − 250√3 ≈ 66.987
-R2 = R1 + D                       # ≈ 423.49, concentric with R1
+SLIP = 200              # double slip / crossing length: its diagonal joints lie at ±100 along x
+HALF = Q(SLIP // 2) * (2 - SQ3)   # half the track spacing: 100·tan 15° = 100(2 − √3) ≈ 26.795
+D = HALF * 2                      # track spacing: 200(2 − √3) = 400 − 200√3 ≈ 53.590
+R2 = R1 + D                       # ≈ 410.09, concentric with R1
 SWITCH = 200            # standard switch and counter curve length along the track
 STUB = 50               # buffer stop drawn length
 
-assert float(D) > 66.98 and float(D) < 66.99
-# tan 15° = 2 − √3, so (125, HALF) points exactly along 15°: 125·sin 15° == HALF·cos 15°.
-assert Q(125) * SIN[2] == HALF * COS[2]
+assert float(D) > 53.58 and float(D) < 53.60
+# tan 15° = 2 − √3, so (100, HALF) points exactly along 15°: 100·sin 15° == HALF·cos 15°.
+assert Q(SLIP // 2) * SIN[2] == HALF * COS[2]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -468,7 +468,7 @@ def buffer_stop(id):
 
 
 CATALOG = {t.id: t for t in [
-    straight("G200", 200), straight("G100", 100), straight("G50", 50),
+    straight("G200", 200), straight("G100", 100),
     curve("R1-30", R1, 4, "R1"), curve("R1-15", R1, 2, "R1"),
     curve("R2-30", R2, 4, "R2"), curve("R2-15", R2, 2, "R2"),
     counter("GK15L", 1), counter("GK15R", -1),
@@ -587,7 +587,7 @@ def default_layout():
     L.attach("BWO", joint="C", to=("bwi-west", "C"), pid="bwo-west")   # root 75° up the curve
     L.attach("R2-30", to=("bwo-west", "B"))           # down to row d
     L.attach("W15R", pid="sw-d-west")                 # row d; C → row e
-    L.chain(*["G200"] * 6, "G100", "G50")
+    L.chain(*["G200"] * 7)
     L.attach("DKW15", pid="slip")
     L.attach("G200", to=("slip", "B"))
     # East end: the west end's crossover turned by 75°; the outer switch's root is at row d.
@@ -617,10 +617,10 @@ def default_layout():
     # Row e: a siding from row d's switch; its switch branches into the slip.
     L.attach("GK15R", joint="B", to=("sw-d-west", "C"))
     L.attach("G200", to=(L.last, "A"))
-    L.chain("G200", "G200", "G200", "G100", "G50")
+    L.chain("G200", "G200", "G200", "G200")
     L.attach("W15L", pid="sw-e")
     L.connect(("sw-e", "C"), ("slip", "C"))
-    L.chain("G100", "G100", "G200")
+    L.chain("G200", "G200")
     L.attach("P")
     return L
 
@@ -899,7 +899,7 @@ def render_limit(path_svg):
     sv = Svg(-80, -260, 900, r1 + 140, margin=30)
     sv.text((-60, r1 + 110), "Getting from the R1 circle onto the R2 circle (same centre O), "
             "starting along the track at A", 18, "#111", "start", 'font-weight="bold"')
-    for r, name in ((r1, "R1 = 356.5 (inner track)"), (r2, "R2 = R1 + D ≈ 423.5 (where C must land)")):
+    for r, name in ((r1, "R1 = 356.5 (inner track)"), (r2, "R2 = R1 + D ≈ 410.1 (where C must land)")):
         pts = [(r * math.sin(a / 100), r1 - r * math.cos(a / 100)) for a in range(0, 158)]
         sv.poly(pts, "#2e86c1", 1.4, 'stroke-dasharray="7 5"')
         sv.text((r * math.sin(1.62) + 8, r1 - r * math.cos(1.62)), name, 12, "#2e86c1")
