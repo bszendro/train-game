@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] *Track system*: a catalogue of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one
 - [ ] *Anchor piece*: the one placed piece in an exact-system layout that has an absolute pose; every other piece is placed by attaching one of its joints to a placed joint

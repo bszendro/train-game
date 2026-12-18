@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] A number is four integer coefficients over one fixed global denominator, 8: coefficients are in eighths of a millimetre. Addition, subtraction and multiplication are exact. Overflow is detected and reported, never wrapped
 - [ ] Exact division: multiply by the three conjugates (flip √2, √3, both) so the denominator becomes rational. A quotient that doesn't land on the 1/8 grid is an error, and so is division by zero

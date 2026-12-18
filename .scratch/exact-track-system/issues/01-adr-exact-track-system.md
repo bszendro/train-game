@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] The ADR states the decision, the reason (the outer-loop research: Fleischmann's geometry can't close exactly) and the consequences: two track systems side by side; exact numbers in ℚ(√2, √3) stored as four integers over one denominator; 15° headings; joints exact, paths fitted in floating point; one anchor per layout
 - [ ] ADR-0002 gets a short note that it holds for Fleischmann maps and is superseded for exact-system maps, with a link to the new ADR
