@@ -32,7 +32,9 @@ add_library(train_core STATIC
   core/src/locomotive.cpp
   core/src/gamemap.cpp
   core/src/catalog.cpp
-  core/src/drive_box.cpp)
+  core/src/drive_box.cpp
+  core/src/exact_number.cpp
+  core/src/exact_pose.cpp)
 target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(train_core PUBLIC core/include)
 train_target_warnings(train_core)
@@ -42,6 +44,8 @@ add_executable(core_tests
   core/tests/camera_tests.cpp
   core/tests/catalog_tests.cpp
   core/tests/drive_box_tests.cpp
+  core/tests/exact_number_tests.cpp
+  core/tests/exact_pose_tests.cpp
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp
   core/tests/locomotive_tests.cpp
