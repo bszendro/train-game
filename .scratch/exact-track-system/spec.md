@@ -143,6 +143,15 @@ These are the very places where today's map has its 13.106, 8.4, 0.9 and 0.3 mm 
 - The base length is 250 mm, against Fleischmann's 200 (see decision 7), so the station rows have fewer, longer pieces.
 - The footprint is about 2850 × 915 mm of track centrelines plus ballast, against 2880 × 950.
 
+## Keeping the systems apart
+
+Fleischmann may be retired later (decision 2), so the two systems must stay separable, with no branches to unpick:
+- **Exact numbers stay out of the shared types.** The exact numbers and the exact catalogue live in their own files. The catalogue yields ordinary `PieceType`s with `double` geometry plus a separate table of exact joints. `PieceType`, `Layout`, movement and drawing never learn which system a map uses.
+- **One switch point.** The loader reads the map's track system once, and that picks the catalogue and the placement mode: check-free poses (ADR-0002) or one anchor with exact checks. No other code branches on the system.
+- **Shared features are system-neutral.** Paths as segment sequences, drive boxes, the trim and the body width work the same for both.
+
+**Retiring Fleischmann** is then a deletion: `fleischmannCatalog()` and its builders in `core/src/catalog.cpp`, `core/tests/catalog_tests.cpp`, the Fleischmann maps in `gamemaps/`, the check-free placement mode, and the track-system field's Fleischmann value. ADR-0002 is then fully superseded.
+
 ## Open questions
 
 1. **The crossover curve.** Resolved 2026-12-18: the Fleischmann-style curved switches use R1 throughout, and the ≈ 301 mm curve of the earlier BWO is gone.
