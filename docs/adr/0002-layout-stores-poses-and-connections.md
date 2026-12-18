@@ -8,3 +8,7 @@ Each placed piece stores its own absolute position and angle (for rendering) **a
 - Loading does check that connections are mutual and that piece types and joint indices exist.
 - Movement follows connections only; rendering uses poses only.
 - Movement and the state are decoupled: a piece type's paths are keyed by (entry joint, exit joint), and a state only says which path a bogie takes when it **enters** through a joint (or that it can't enter there). A bogie position names its path by both joints, so it stays valid when a switch changes state under it. See [Train movement model](../../.scratch/train-game-mvp/issues/06-train-movement-model.md).
+
+## Superseded for exact-system maps
+
+This holds for Fleischmann maps. For maps on the exact track system it is superseded by [ADR-0003](0003-exact-track-system.md), where every connection is checked by exact equality and a mismatch is a load error.

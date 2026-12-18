@@ -20,8 +20,12 @@ _Avoid_: Viewport, view (alone)
 
 ### Track
 
+**Track system**:
+A catalogue of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one.
+_Avoid_: Track set, standard
+
 **Piece type**:
-A catalog track element with fixed geometry (joints, states and paths), inspired by real model railway catalogs (Fleischmann numbers like 6101, 6120).
+A catalog track element with fixed geometry (joints, states and paths). Its ID is either a Fleischmann number (6101, 6120) or a descriptive exact-system ID (G250, BW30L); neither kind is necessarily a real article number.
 _Avoid_: Element, tile, part
 
 **Placed piece**:
@@ -48,6 +52,18 @@ The piece that ends a dead-end track: one joint and no path, so a bogie can't en
 **Joint**:
 A point on a piece where it can connect to a joint of another piece, with a direction pointing out of the piece.
 _Avoid_: Endpoint, connector, end
+
+**Anchor piece**:
+The one placed piece in an exact-system layout that has an absolute pose; every other piece is placed by attaching one of its joints to a placed joint.
+_Avoid_: Origin piece, root (reserved for switches)
+
+**Body**:
+A piece's ballast bed: 32.8 mm wide in the exact system, ending square at each joint.
+_Avoid_: Bed, footprint
+
+**Trim**:
+The part of a piece's body cut away in the strip ahead of one of its joints, where the piece attached there goes (the curved switches' B end).
+_Avoid_: Cutout, notch
 
 **Connection**:
 The mutual link between a joint of one placed piece and a joint of another.
