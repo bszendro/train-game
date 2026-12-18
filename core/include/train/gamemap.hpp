@@ -5,6 +5,7 @@
 
 #include "train/layout.hpp"
 #include "train/locomotive.hpp"
+#include "train/track_system.hpp"
 
 namespace train {
 
@@ -26,12 +27,19 @@ struct LoadResult {
     bool ok() const { return map.has_value(); }
 };
 
+// The map's "trackSystem" field ("fleischmann", the default when absent, or "exact") picks the
+// catalogue and how pieces are placed. In an exact map the first piece has
+// "anchor": {"at": [[a,b,c,d],[a,b,c,d]], "heading": k} (eighths of a mm; k in 0..23, steps of
+// 15 degrees), the others "attach", and every connection is checked exactly.
 // Angles in the file are degrees. `train.start` {piece, entry, distance} must put both bogies
 // on the track; `bogieSpacing` is the distance the rear bogie sits behind the front one.
+LoadResult loadGameMap(std::string_view json, double bogieSpacing = kBogieSpacing);
+// As above, with `catalog` in place of the track system's own (tests use small catalogues).
 LoadResult loadGameMap(std::string_view json, const Catalog& catalog,
                        double bogieSpacing = kBogieSpacing);
 
 // Reads the file and loads it; an unreadable file is a load error too.
+LoadResult loadGameMapFile(const std::string& path, double bogieSpacing = kBogieSpacing);
 LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog,
                            double bogieSpacing = kBogieSpacing);
 

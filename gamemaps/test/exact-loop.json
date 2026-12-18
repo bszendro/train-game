@@ -1,0 +1,22 @@
+// An exact-system loop: twelve R1-30 curves close a circle of R1. Joints are checked exactly.
+{
+  "format": 1,
+  "trackSystem": "exact",
+  "size": [1000, 1000],
+  "pieces": [
+    {"id": "p0", "type": "R1-30", "anchor": {"at": [[4000, 0, 0, 0], [800, 0, 0, 0]], "heading": 0}},
+    {"id": "p1", "type": "R1-30"},
+    {"id": "p2", "type": "R1-30"},
+    {"id": "p3", "type": "R1-30"},
+    {"id": "p4", "type": "R1-30"},
+    {"id": "p5", "type": "R1-30"},
+    {"id": "p6", "type": "R1-30"},
+    {"id": "p7", "type": "R1-30"},
+    {"id": "p8", "type": "R1-30"},
+    {"id": "p9", "type": "R1-30"},
+    {"id": "p10", "type": "R1-30"},
+    {"id": "p11", "type": "R1-30"}
+  ],
+  "connections": [[{"piece": "p11", "joint": "B"}, {"piece": "p0", "joint": "A"}]],
+  "train": {"start": {"piece": "p0", "entry": "A", "distance": 90}, "speed": 400}
+}

@@ -35,7 +35,10 @@ add_library(train_core STATIC
   core/src/drive_box.cpp
   core/src/exact_number.cpp
   core/src/exact_pose.cpp
-  core/src/exact_catalog.cpp)
+  core/src/exact_catalog.cpp
+  core/src/track_system.cpp
+  core/src/fleischmann_placement.cpp
+  core/src/exact_placement.cpp)
 target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(train_core PUBLIC core/include)
 train_target_warnings(train_core)
@@ -46,6 +49,7 @@ add_executable(core_tests
   core/tests/catalog_tests.cpp
   core/tests/drive_box_tests.cpp
   core/tests/exact_catalog_tests.cpp
+  core/tests/exact_loader_tests.cpp
   core/tests/exact_number_tests.cpp
   core/tests/exact_pose_tests.cpp
   core/tests/layout_tests.cpp
