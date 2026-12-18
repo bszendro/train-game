@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 - [ ] Every joint exactly as in the spec's table, in the type from 03. Test-first: each joint equals the prototype's value exactly
 - [ ] Paths as sequences of segments, fitted between the joints like the prototype's `fit()`: line; arc ≈ 949.5 then a 4.4 mm straight for the 15° branches; a straight of D then R1 30° for the curved switches' A→C. Check that every path starts and ends on its joints and is tangent-continuous at every segment boundary
