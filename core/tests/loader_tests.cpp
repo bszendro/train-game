@@ -7,6 +7,7 @@
 
 #include <numbers>
 
+#include "loader_helpers.hpp"
 #include "test_catalog.hpp"
 #include "tolerance.hpp"
 #include "train/drive_box.hpp"
@@ -15,34 +16,6 @@
 using namespace train;
 using namespace train::testing;
 constexpr double pi = std::numbers::pi;
-
-namespace {
-
-LoadResult load(const std::string& json, double bogieSpacing = kBogieSpacing) {
-    return loadGameMap(json, testExactCatalog(), testExactJoints(), bogieSpacing);
-}
-
-// Loading must fail, and the message must name the problem.
-void requireLoadError(const std::string& json, const std::string& expected) {
-    LoadResult r = load(json);
-    REQUIRE_FALSE(r.ok());
-    REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring(expected));
-}
-
-std::string withPieces(const std::string& pieces, const std::string& extra = "") {
-    return R"({"format": 1, "size": [1000, 500], "pieces": [)" + pieces + "]" +
-           extra + "}";
-}
-
-// An anchor at (x, y) mm, turned `heading` steps of 15 degrees.
-std::string anchor(int xMm, int yMm, int heading = 0) {
-    return R"("anchor": {"at": [[)" + std::to_string(8 * xMm) + R"(, 0, 0, 0], [)" + std::to_string(8 * yMm) +
-           R"(, 0, 0, 0]], "heading": )" + std::to_string(heading) + "}";
-}
-
-const std::string kOrigin = anchor(0, 0);
-
-}  // namespace
 
 TEST_CASE("a valid file loads with poses, connections and defaults") {
     const std::string json = R"({
@@ -113,47 +86,47 @@ TEST_CASE("an error message is a single line even when it quotes a name with a n
 TEST_CASE("an unknown joint in attach fails") {
     requireLoadError(withPieces(R"({"id": "a", "type": "S100", )" + kOrigin + R"(},
                                   {"type": "S100", "attach": {"joint": "Z"}})"),
-                     "unknown joint 'Z' of 'S100'");
+                     {"unknown joint 'Z' of 'S100'"});
 }
 
-TEST_CASE("bad JSON fails") { requireLoadError("{ \"format\": 1,, }", "invalid JSON"); }
+TEST_CASE("bad JSON fails") { requireLoadError("{ \"format\": 1,, }", {"invalid JSON"}); }
 
 TEST_CASE("an unknown format fails") {
-    requireLoadError(R"({"format": 2, "size": [1, 1], "pieces": []})", "unknown format 2");
+    requireLoadError(R"({"format": 2, "size": [1, 1], "pieces": []})", {"unknown format 2"});
 }
 
 TEST_CASE("a missing format fails") {
-    requireLoadError(R"({"size": [1, 1], "pieces": []})", "format");
+    requireLoadError(R"({"size": [1, 1], "pieces": []})", {"format"});
 }
 
 TEST_CASE("a missing size fails") {
-    requireLoadError(R"({"format": 1, "pieces": []})", "size");
+    requireLoadError(R"({"format": 1, "pieces": []})", {"size"});
 }
 
 TEST_CASE("a malformed size fails") {
-    requireLoadError(R"({"format": 1, "size": [100], "pieces": []})", "size");
-    requireLoadError(R"({"format": 1, "size": "big", "pieces": []})", "size");
-    requireLoadError(R"({"format": 1, "size": [0, 500], "pieces": []})", "size");
+    requireLoadError(R"({"format": 1, "size": [100], "pieces": []})", {"size"});
+    requireLoadError(R"({"format": 1, "size": "big", "pieces": []})", {"size"});
+    requireLoadError(R"({"format": 1, "size": [0, 500], "pieces": []})", {"size"});
 }
 
 TEST_CASE("an unknown piece type fails") {
-    requireLoadError(withPieces(R"({"type": "X9", )" + kOrigin + "}"), "unknown piece type 'X9'");
+    requireLoadError(withPieces(R"({"type": "X9", )" + kOrigin + "}"), {"unknown piece type 'X9'"});
 }
 
 TEST_CASE("a duplicate id fails") {
     requireLoadError(withPieces(R"({"id": "a", "type": "S100", )" + kOrigin + R"(},
                                   {"id": "a", "type": "S100"})"),
-                     "duplicate id 'a'");
+                     {"duplicate id 'a'"});
 }
 
 TEST_CASE("a reference to an unknown id fails") {
     requireLoadError(withPieces(R"({"type": "S100", )" + kOrigin + "}",
                                 R"(, "connections": [[{"piece": "nope", "joint": "A"},
                                                       {"piece": "nope", "joint": "B"}]])"),
-                     "unknown piece id 'nope'");
+                     {"unknown piece id 'nope'"});
     requireLoadError(withPieces(R"({"type": "S100", )" + kOrigin + R"(},
                                   {"type": "S100", "attach": {"to": {"piece": "nope", "joint": "B"}}})"),
-                     "unknown piece id 'nope'");
+                     {"unknown piece id 'nope'"});
 }
 
 TEST_CASE("a reference to an unknown joint fails") {
@@ -161,7 +134,7 @@ TEST_CASE("a reference to an unknown joint fails") {
                                   {"id": "b", "type": "S100"})",
                                 R"(, "connections": [[{"piece": "a", "joint": "Z"},
                                                       {"piece": "b", "joint": "B"}]])"),
-                     "unknown joint 'Z' of 'S100'");
+                     {"unknown joint 'Z' of 'S100'"});
 }
 
 namespace {
@@ -201,45 +174,45 @@ TEST_CASE("speed defaults to 0 and a missing train is allowed") {
 TEST_CASE("train start errors name the problem") {
     auto start = [](const std::string& body) { return withTrain(R"({"start": )" + body + "}"); };
     requireLoadError(start(R"({"piece": "zz", "entry": "A", "distance": 0})"),
-                     "unknown piece id 'zz'");
-    requireLoadError(start(R"({"piece": "a", "entry": "Z", "distance": 0})"), "unknown joint 'Z'");
-    requireLoadError(start(R"({"piece": "a", "entry": "C", "distance": 0})"), "unknown joint 'C'");
-    requireLoadError(start(R"({"piece": "sw", "entry": "B", "distance": 0})"), "can't be entered");
-    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": 100.5})"), "distance");
-    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": -1})"), "distance");
-    requireLoadError(start(R"({"piece": "a", "entry": "A"})"), "distance");
+                     {"unknown piece id 'zz'"});
+    requireLoadError(start(R"({"piece": "a", "entry": "Z", "distance": 0})"), {"unknown joint 'Z'"});
+    requireLoadError(start(R"({"piece": "a", "entry": "C", "distance": 0})"), {"unknown joint 'C'"});
+    requireLoadError(start(R"({"piece": "sw", "entry": "B", "distance": 0})"), {"can't be entered"});
+    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": 100.5})"), {"distance"});
+    requireLoadError(start(R"({"piece": "a", "entry": "A", "distance": -1})"), {"distance"});
+    requireLoadError(start(R"({"piece": "a", "entry": "A"})"), {"distance"});
 }
 
 TEST_CASE("a rear bogie off the track fails the load") {
     requireLoadError(
         withPieces(R"({"id": "a", "type": "S100", )" + kOrigin + "}",
                    R"(, "train": {"start": {"piece": "a", "entry": "A", "distance": 50}})"),
-        "rear bogie");
+        {"rear bogie"});
 }
 
 TEST_CASE("a malformed train object fails") {
-    requireLoadError(withTrain(R"({"speed": 1})"), "train.start");
+    requireLoadError(withTrain(R"({"speed": 1})"), {"train.start"});
     requireLoadError(withTrain(R"({"start": {"piece": "a", "entry": "A", "distance": 0}, "speed": "fast"})"),
-                     "speed");
+                     {"speed"});
 }
 
 TEST_CASE("a state outside the piece type's states fails, naming the piece") {
     requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": 2, )" + kOrigin + "}"),
-                     "unknown state 2 of piece 'x' (SW)");
+                     {"unknown state 2 of piece 'x' (SW)"});
     requireLoadError(withPieces(R"({"id": "x", "type": "S100", "state": 1, )" + kOrigin + "}"),
-                     "unknown state 1 of piece 'x' (S100)");
+                     {"unknown state 1 of piece 'x' (S100)"});
     requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": -1, )" + kOrigin + "}"),
-                     "unknown state -1 of piece 'x' (SW)");
+                     {"unknown state -1 of piece 'x' (SW)"});
     // A piece without an id is named by its index; an attached piece is checked too.
     requireLoadError(withPieces(R"({"type": "S100", )" + kOrigin + R"(}, {"type": "SW", "state": 2})"),
-                     "unknown state 2 of piece 1 (SW)");
+                     {"unknown state 2 of piece 1 (SW)"});
 }
 
 TEST_CASE("a state that isn't an integer fails, naming the piece") {
     requireLoadError(withPieces(R"({"id": "x", "type": "SW", "state": 1.5, )" + kOrigin + "}"),
-                     "state 1.5 of piece 'x' (SW) is not an integer");
+                     {"state 1.5 of piece 'x' (SW) is not an integer"});
     requireLoadError(withPieces(R"({"type": "S100", )" + kOrigin + R"(}, {"type": "SW", "state": true})"),
-                     "state true of piece 1 (SW) is not an integer");
+                     {"state true of piece 1 (SW) is not an integer"});
 }
 
 TEST_CASE("a buffer stop loads and connects, and the train can't start on it") {
@@ -252,7 +225,7 @@ TEST_CASE("a buffer stop loads and connects, and the train can't start on it") {
     requireLoadError(
         withPieces(pieces,
                    R"(, "train": {"start": {"piece": "stop", "entry": "A", "distance": 0}})"),
-        "can't be entered");
+        {"can't be entered"});
 }
 
 // TS's box is at (50, -30) with the track to its left; TSm's at (50, 30), the track to its right.
@@ -288,10 +261,10 @@ TEST_CASE("flipDriveBox on an attached piece mirrors its box too") {
 TEST_CASE("a flipDriveBox that isn't a boolean fails, naming the piece") {
     requireLoadError(
         withPieces(R"({"id": "x", "type": "TS", )" + kOrigin + R"(, "flipDriveBox": "yes"})"),
-        R"(flipDriveBox "yes" of piece 'x' (TS) is not true or false)");
+        {R"(flipDriveBox "yes" of piece 'x' (TS) is not true or false)"});
     requireLoadError(withPieces(R"({"type": "S100", )" + kOrigin + R"(},
                                    {"type": "TS", "flipDriveBox": 1})"),
-                     "flipDriveBox 1 of piece 1 (TS) is not true or false");
+                     {"flipDriveBox 1 of piece 1 (TS) is not true or false"});
 }
 
 // TW's boxes are at (50, 30) and (50, -30), each 30 from the straight.

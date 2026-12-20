@@ -70,10 +70,8 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
 
 }  // namespace
 
-namespace {
-
-LoadResult loadWith(std::string_view text, const Catalog& catalog, const ExactJointTable& joints,
-                    double bogieSpacing) {
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, const ExactJointTable& joints,
+                       double bogieSpacing) {
     LoadResult result;
     try {
         json doc;
@@ -147,8 +145,8 @@ LoadResult loadWith(std::string_view text, const Catalog& catalog, const ExactJo
     return result;
 }
 
-LoadResult loadFile(const std::string& path, const Catalog& catalog, const ExactJointTable& joints,
-                    double bogieSpacing) {
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, const ExactJointTable& joints,
+                           double bogieSpacing) {
     std::ifstream in(path, std::ios::binary);
     std::error_code ec;
     if (!in || std::filesystem::is_directory(path, ec)) {
@@ -158,24 +156,14 @@ LoadResult loadFile(const std::string& path, const Catalog& catalog, const Exact
     }
     std::stringstream text;
     text << in.rdbuf();
-    return loadWith(text.str(), catalog, joints, bogieSpacing);
+    return loadGameMap(text.str(), catalog, joints, bogieSpacing);
 }
-
-}  // namespace
 
 LoadResult loadGameMap(std::string_view text, double bogieSpacing) {
-    return loadWith(text, exactCatalog(), exactJoints(), bogieSpacing);
-}
-LoadResult loadGameMap(std::string_view text, const Catalog& catalog, const ExactJointTable& exactJoints,
-                       double bogieSpacing) {
-    return loadWith(text, catalog, exactJoints, bogieSpacing);
+    return loadGameMap(text, exactCatalog(), exactJoints(), bogieSpacing);
 }
 LoadResult loadGameMapFile(const std::string& path, double bogieSpacing) {
-    return loadFile(path, exactCatalog(), exactJoints(), bogieSpacing);
-}
-LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, const ExactJointTable& exactJoints,
-                           double bogieSpacing) {
-    return loadFile(path, catalog, exactJoints, bogieSpacing);
+    return loadGameMapFile(path, exactCatalog(), exactJoints(), bogieSpacing);
 }
 
 }  // namespace train

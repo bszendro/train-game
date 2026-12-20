@@ -3,8 +3,8 @@
 #include <string>
 #include <string_view>
 
-#include "train/layout.hpp"
 #include "train/exact_pose.hpp"
+#include "train/layout.hpp"
 #include "train/locomotive.hpp"
 #include "train/piece_type.hpp"
 

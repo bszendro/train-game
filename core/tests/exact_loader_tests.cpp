@@ -7,6 +7,7 @@
 #include <numbers>
 #include <string>
 
+#include "loader_helpers.hpp"
 #include "test_catalog.hpp"
 #include "tolerance.hpp"
 #include "train/gamemap.hpp"
@@ -15,15 +16,6 @@ using namespace train;
 using namespace train::testing;
 
 namespace {
-
-const char* kAnchor = R"("anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 0})";
-
-std::string exactMap(const std::string& pieces, const std::string& extra = "") {
-    return R"({"format": 1, "size": [3000, 3000], "pieces": [)" + pieces +
-           "]" + extra + "}";
-}
-
-LoadResult load(const std::string& json) { return loadGameMap(json, testExactCatalog(), testExactJoints()); }
 
 std::string attachTo(const std::string& piece, const std::string& joint = "B", const std::string& mine = "A") {
     return R"("attach": {"joint": ")" + mine + R"(", "to": {"piece": ")" + piece + R"(", "joint": ")" + joint + R"("}})";
@@ -36,21 +28,12 @@ std::string ring(const std::vector<std::string>& curves) {
     for (std::size_t i = 0; i < curves.size(); ++i) {
         if (i) pieces += ",";
         pieces += R"({"id": "p)" + std::to_string(i) + R"(", "type": ")" + curves[i] + "\"";
-        pieces += i == 0 ? std::string(", ") + kAnchor : ", " + attachTo("p" + std::to_string(i - 1));
+        pieces += i == 0 ? std::string(", ") + kOrigin : ", " + attachTo("p" + std::to_string(i - 1));
         pieces += "}";
     }
     std::string last = "p" + std::to_string(curves.size() - 1);
-    return exactMap(pieces, R"(, "connections": [[{"piece": ")" + last +
-                                R"(", "joint": "B"}, {"piece": "p0", "joint": "A"}]])");
-}
-
-void requireLoadError(const LoadResult& r, const std::vector<std::string>& expected) {
-    REQUIRE_FALSE(r.ok());
-    for (const auto& e : expected) REQUIRE_THAT(r.error, Catch::Matchers::ContainsSubstring(e));
-}
-
-void requireLoadError(const std::string& json, const std::vector<std::string>& expected) {
-    requireLoadError(load(json), expected);
+    return withPieces(pieces, R"(, "connections": [[{"piece": ")" + last +
+                                  R"(", "joint": "B"}, {"piece": "p0", "joint": "A"}]])");
 }
 
 std::vector<std::string> sized(int n, const std::string& type) { return std::vector<std::string>(n, type); }
@@ -71,7 +54,7 @@ TEST_CASE("an exact loop of twelve curves closes and loads with double poses") {
 }
 
 TEST_CASE("the anchor's position is in eighths of a mm and its heading a step of 15 degrees") {
-    LoadResult r = load(exactMap(R"({"type": "XS", "anchor": {"at": [[800, 0, 0, 0], [0, 8, 0, 0]], "heading": 2}})"));
+    LoadResult r = load(withPieces(R"({"type": "XS", "anchor": {"at": [[800, 0, 0, 0], [0, 8, 0, 0]], "heading": 2}})"));
     REQUIRE(r.ok());
     requireNear(r.map->layout.pieces()[0].pos, {100, std::numbers::sqrt2});
     requireSameAngle(r.map->layout.pieces()[0].angle, std::numbers::pi / 6);
@@ -99,19 +82,19 @@ TEST_CASE("a ring of eleven XC and two XD closes exactly") {
 }
 
 TEST_CASE("a second anchor fails, naming the piece and joint") {
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "XS", )" + kAnchor + "}"),
+    requireLoadError(withPieces(std::string(R"({"id": "a", "type": "XS", )") + kOrigin + "}," +
+                                R"({"id": "b", "type": "XS", )" + kOrigin + "}"),
                      {"anchor", "piece 'b'", "joint A"});
 }
 
 TEST_CASE("the first piece must be the anchor") {
-    requireLoadError(exactMap(R"({"type": "XS"})"), {"first piece must use 'anchor'"});
+    requireLoadError(withPieces(R"({"type": "XS"})"), {"first piece must use 'anchor'"});
     // an old pose by "at" is not read: the piece simply has no anchor
-    requireLoadError(exactMap(R"({"type": "XS", "at": [0, 0, 0]})"), {"first piece must use 'anchor'"});
+    requireLoadError(withPieces(R"({"type": "XS", "at": [0, 0, 0]})"), {"first piece must use 'anchor'"});
 }
 
 TEST_CASE("a piece with no attach goes with its A on the anchor's B") {
-    LoadResult r = load(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," + R"({"type": "XS"})"));
+    LoadResult r = load(withPieces(std::string(R"({"id": "a", "type": "XS", )") + kOrigin + "}," + R"({"type": "XS"})"));
     REQUIRE(r.ok());
     REQUIRE(r.map->layout.pieces()[1].connections[0] == JointRef{0, 1});
     requireNear(r.map->layout.pieces()[1].pos, {250, 0});
@@ -120,7 +103,7 @@ TEST_CASE("a piece with no attach goes with its A on the anchor's B") {
 namespace {
 // An anchor 'a' of `type`, then `rest`.
 std::string fromAnchor(const std::string& type, const std::string& rest, const std::string& extra = "") {
-    return exactMap(R"({"id": "a", "type": ")" + type + "\", " + kAnchor + "}," + rest, extra);
+    return withPieces(R"({"id": "a", "type": ")" + type + "\", " + kOrigin + "}," + rest, extra);
 }
 }  // namespace
 
@@ -174,41 +157,41 @@ TEST_CASE("a ring written with the defaults closes, and its declared closing con
 }
 
 TEST_CASE("anchor coordinates must be integers and the heading 0 to 23") {
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0.5, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 24}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -1}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 1.5}})"), {"heading"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0.5, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 24}})"), {"heading"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -1}})"), {"heading"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 1.5}})"), {"heading"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor"});
 }
 
 TEST_CASE("a heading outside the int range is a load error, not a wrapped value") {
     // 4294967296 + 5 would read as 5 through a plain int conversion
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 4294967301}})"), {"heading", "0 to 23"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -4294967291}})"), {"heading", "0 to 23"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 18446744073709551615}})"), {"heading", "0 to 23"});
-    requireLoadError(exactMap(R"({"type": "XS", "anchor": {"at": [[18446744073709551615, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor", "coefficients"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 4294967301}})"), {"heading", "0 to 23"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": -4294967291}})"), {"heading", "0 to 23"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 18446744073709551615}})"), {"heading", "0 to 23"});
+    requireLoadError(withPieces(R"({"type": "XS", "anchor": {"at": [[18446744073709551615, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}})"), {"anchor", "coefficients"});
 }
 
 TEST_CASE("coefficients that overflow while placing name the pieces and joints") {
     // the anchor's x is the largest int64: the next piece's joint is further along and overflows
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", "anchor": {"at": [[9223372036854775807, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}},)") +
-                              R"({"id": "b", "type": "XS", )" + attachTo("a") + "}"),
+    requireLoadError(withPieces(std::string(R"({"id": "a", "type": "XS", "anchor": {"at": [[9223372036854775807, 0, 0, 0], [0, 0, 0, 0]], "heading": 0}},)") +
+                                R"({"id": "b", "type": "XS", )" + attachTo("a") + "}"),
                      {"overflow", "piece 'a'", "joint B"});
 }
 
 TEST_CASE("the built-in catalog is the exact one: a former piece type like 6101 is unknown") {
-    REQUIRE(loadGameMap(exactMap(std::string(R"({"type": "G250", )") + kAnchor + "}")).ok());
-    requireLoadError(loadGameMap(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}")),
+    REQUIRE(loadGameMap(withPieces(std::string(R"({"type": "G250", )") + kOrigin + "}")).ok());
+    requireLoadError(loadGameMap(withPieces(std::string(R"({"type": "6101", )") + kOrigin + "}")),
                      {"unknown piece type '6101'"});
 }
 
 TEST_CASE("attaching to an explicit joint, and to a joint that is taken") {
-    LoadResult r = load(exactMap(std::string(R"({"id": "a", "type": "XT", )") + kAnchor + "}," +
-                                 R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}"));
+    LoadResult r = load(withPieces(std::string(R"({"id": "a", "type": "XT", )") + kOrigin + "}," +
+                                   R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}"));
     REQUIRE(r.ok());
     REQUIRE(r.map->layout.pieces()[0].connections[2] == JointRef{1, 0});
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XT", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}," +
-                              R"({"id": "c", "type": "XS", )" + attachTo("a", "C") + "}"),
+    requireLoadError(withPieces(std::string(R"({"id": "a", "type": "XT", )") + kOrigin + "}," +
+                                R"({"id": "b", "type": "XS", )" + attachTo("a", "C") + "}," +
+                                R"({"id": "c", "type": "XS", )" + attachTo("a", "C") + "}"),
                      {"'a'", "joint C"});
 }
