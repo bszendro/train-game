@@ -5,17 +5,17 @@
   "size": [1000, 1000],
   "pieces": [
     {"id": "p0", "type": "R1-30", "anchor": {"at": [[4000, 0, 0, 0], [800, 0, 0, 0]], "heading": 0}},
-    {"id": "p1", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p0", "joint": "B"}}},
-    {"id": "p2", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p1", "joint": "B"}}},
-    {"id": "p3", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p2", "joint": "B"}}},
-    {"id": "p4", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p3", "joint": "B"}}},
-    {"id": "p5", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p4", "joint": "B"}}},
-    {"id": "p6", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p5", "joint": "B"}}},
-    {"id": "p7", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p6", "joint": "B"}}},
-    {"id": "p8", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p7", "joint": "B"}}},
-    {"id": "p9", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p8", "joint": "B"}}},
-    {"id": "p10", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p9", "joint": "B"}}},
-    {"id": "p11", "type": "R1-30", "attach": {"joint": "A", "to": {"piece": "p10", "joint": "B"}}}
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"id": "p11", "type": "R1-30"}
   ],
   "connections": [[{"piece": "p11", "joint": "B"}, {"piece": "p0", "joint": "A"}]],
   "train": {"start": {"piece": "p0", "entry": "A", "distance": 90}, "speed": 400}

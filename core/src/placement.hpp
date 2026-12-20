@@ -26,7 +26,7 @@ struct PieceSpec {
     std::optional<nlohmann::json> anchor;  // {"at": ..., "heading": k}: exact
     bool hasAttach = false;
     int attachJoint = 0;            // my joint
-    // Fleischmann: absent means the previous piece's first free joint. Exact: required.
+    // Absent: the previous piece's first free joint (past A, if that piece has a pose or is the anchor).
     std::optional<JointSpec> to;
 };
 

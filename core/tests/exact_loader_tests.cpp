@@ -116,12 +116,67 @@ TEST_CASE("the first piece must be the anchor, and only it has an absolute pose"
                      {"'at'", "piece 'b'", "joint B"});
 }
 
-TEST_CASE("every attached piece names its target: there is no default") {
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," + R"({"id": "b", "type": "XS"})"),
-                     {"piece 'b'", "joint A", "attach"});
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "XS", "attach": {"joint": "B"}})"),
-                     {"piece 'b'", "joint B", "attach"});
+TEST_CASE("a piece with no attach goes with its A on the anchor's B") {
+    LoadResult r = load(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," + R"({"type": "XS"})"));
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[1].connections[0] == JointRef{0, 1});
+    requireNear(r.map->layout.pieces()[1].pos, {250, 0});
+}
+
+namespace {
+// An anchor 'a' of `type`, then `rest`.
+std::string fromAnchor(const std::string& type, const std::string& rest, const std::string& extra = "") {
+    return exactMap(R"({"id": "a", "type": ")" + type + "\", " + kAnchor + "}," + rest, extra);
+}
+}  // namespace
+
+TEST_CASE("an attach with only a joint goes on the previous piece's first free joint") {
+    LoadResult r = load(fromAnchor("XS", R"({"type": "XS", "attach": {"joint": "B"}})"));
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[1].connections[1] == JointRef{0, 1});
+    requireNear(r.map->layout.pieces()[1].pos, {500, 0});
+}
+
+TEST_CASE("an attach with only a target attaches joint A, and reaches the anchor's A") {
+    LoadResult r = load(fromAnchor("XS", R"({"type": "XS", "attach": {"to": {"piece": "a", "joint": "A"}}})"));
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[1].connections[0] == JointRef{0, 0});
+    requireNear(r.map->layout.pieces()[1].pos, {0, 0});
+}
+
+TEST_CASE("the previous piece is the one before in the file, even when it attached by an explicit target") {
+    LoadResult r = load(fromAnchor("XT", R"({"type": "XS", )" + attachTo("a", "C") + "}," + R"({"type": "XS"})"));
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[2].connections[0] == JointRef{1, 1});
+    requireNear(r.map->layout.pieces()[2].pos, {500, 100});
+}
+
+TEST_CASE("only the anchor's A is skipped: on any other piece the first free joint may be A") {
+    LoadResult r = load(fromAnchor("XS", R"({"type": "XS", "attach": {"joint": "B"}},{"type": "XS"})"));
+    REQUIRE(r.ok());
+    REQUIRE(r.map->layout.pieces()[2].connections[0] == JointRef{1, 0});
+    requireNear(r.map->layout.pieces()[2].pos, {500, 0});
+}
+
+TEST_CASE("a joint taken only by a declared connection is still free when the default is resolved") {
+    // b's B is in the declared connections, yet c defaults onto it, so the declaration finds it taken
+    requireLoadError(fromAnchor("XS", R"({"id": "b", "type": "XS"},{"id": "c", "type": "XS"})",
+                                R"(, "connections": [[{"piece": "b", "joint": "B"}, {"piece": "c", "joint": "A"}]])"),
+                     {"piece 'b'", "joint B", "already connected"});
+}
+
+TEST_CASE("a previous piece with no free joint fails, naming both pieces") {
+    requireLoadError(fromAnchor("XS", R"({"id": "end", "type": "XB"},{"id": "next", "type": "XS"})"),
+                     {"piece 'next' (XS)", "previous piece 'end' (XB)", "no free joint"});
+}
+
+TEST_CASE("a ring written with the defaults closes, and its declared closing connection is checked") {
+    std::string rest;
+    for (int i = 1; i < 11; ++i) rest += std::string(i > 1 ? "," : "") + R"({"type": "XC"})";
+    const std::string closing = R"(, "connections": [[{"piece": "last", "joint": "B"}, {"piece": "a", "joint": "A"}]])";
+    REQUIRE(load(fromAnchor("XC", rest + R"(,{"id": "last", "type": "XC"})", closing)).ok());
+    requireLoadError(fromAnchor("XC", rest + R"(,{"id": "last", "type": "XD"})", closing),
+                     {"'last'", "joint B", "joint A", "do not meet exactly"});
 }
 
 TEST_CASE("anchor coordinates must be integers and the heading 0 to 23") {

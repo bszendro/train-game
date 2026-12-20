@@ -68,6 +68,10 @@ _Avoid_: Cutout, notch
 **Connection**:
 The mutual link between a joint of one placed piece and a joint of another.
 
+**Free joint**:
+A joint of a placed piece with no connection yet.
+_Avoid_: Open joint
+
 **State**:
 A setting of a piece type that decides, for each joint, which path a bogie entering there takes, or that the piece can't be entered there; plain pieces have exactly one.
 _Avoid_: Position (of a switch)

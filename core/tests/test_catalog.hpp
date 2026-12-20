@@ -106,6 +106,7 @@ inline Catalog testCatalog() {
 //   XD  a curve of radius 400 turning left through 15 degrees (two XD and eleven XC close a ring)
 //   XE  as XD, but radius 500 (so a ring made with XE misses by a little)
 //   XT  fake switch: A, B straight on, C 100 mm to the left of B, both heading 0
+//   XB  buffer stop: joint A only
 inline ExactPose exactRoot() { return ExactPose({ExactNumber(), ExactNumber()}, kHalfTurn); }
 
 inline std::vector<ExactPose> exactCurve(int radiusMm, int k) {
@@ -121,6 +122,7 @@ inline ExactJointTable testExactJoints() {
     t["XE"] = exactCurve(500, 1);
     t["XT"] = {exactRoot(), ExactPose({ExactNumber::fromMm(250), ExactNumber()}, 0),
                ExactPose({ExactNumber::fromMm(250), ExactNumber::fromMm(100)}, 0)};
+    t["XB"] = {exactRoot()};
     return t;
 }
 

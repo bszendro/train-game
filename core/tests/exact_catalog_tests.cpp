@@ -172,7 +172,7 @@ TEST_CASE("the paths have the spec's shapes") {
     }
 }
 
-TEST_CASE("states: 0 is A to B, then A to C, then A to D; the slip's are crossing and branch") {
+TEST_CASE("states: 0 is A to B, then A to C, then A to D, and the slip's are crossing and branch") {
     auto routes = [](const char* id) {
         std::vector<std::vector<int>> out;
         for (const State& s : catalogue().at(id).states) out.push_back(s.route);

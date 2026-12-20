@@ -11,3 +11,4 @@ The reason is the [outer-loop research](../../.scratch/outer-loop-gap/research/o
 - Every heading is a multiple of 15°, stored as an integer from 0 to 23. Rotations never compound, so one denominator is enough. There is no flex track and no gap filler: a layout that doesn't fit lacks a piece.
 - A piece type states its joints exactly. Its paths are fitted between the joints in floating point and are used only for drawing and train movement. They never move a joint.
 - One anchor per layout: one piece is placed absolutely, and every other piece attaches one of its joints to a placed joint. Any further connection (a loop closing, say) is declared and checked by equality.
+- A piece that doesn't name the joint it attaches, or the joint it attaches to, gets Fleischmann's defaults: its joint A, on the previous piece's first free joint (past the anchor's A). This only shortens the map file: the piece is still attached, and every connection is still checked exactly.

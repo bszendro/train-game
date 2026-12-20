@@ -1,5 +1,5 @@
-// Exact placement: one anchor placed absolutely, every other piece attached by a joint it names,
-// and every connection checked by exact equality (ADR-0003). The exact poses are computed and
+// Exact placement: one anchor placed absolutely, every other piece attached by one of its joints
+// (by default A, on the previous piece's first free joint), and every connection checked by exact equality (ADR-0003). The exact poses are computed and
 // checked first; the Layout then gets the pieces at their double poses.
 #include <limits>
 #include <unordered_map>
@@ -139,16 +139,24 @@ private:
         taken_.emplace_back(table_.at(p.type).size(), false);
     }
 
-    // Every piece but the anchor says which of its joints goes on which placed joint.
+    // With no "to", a piece attaches to the previous piece's first free joint, A first, but past
+    // the anchor's A (as Fleischmann skips the A of a piece placed with 'at').
+    JointRef firstFreeJointBefore(int i) const {
+        const int prev = i - 1;
+        const std::vector<bool>& taken = taken_[prev];
+        for (int j = pieces_[prev].anchor ? 1 : 0; j < static_cast<int>(taken.size()); ++j)
+            if (!taken[j]) return {prev, j};
+        throw LayoutError("piece " + name(i) + " (" + pieces_[i].type + ") has no \"to\" and the previous piece " +
+                          name(prev) + " (" + pieces_[prev].type + ") has no free joint");
+    }
+
+    // Every piece but the anchor attaches one of its joints (A unless named) to a placed joint
+    // (the previous piece's first free one unless named).
     void attach(int i) {
         const PieceSpec& p = pieces_[i];
         if (i == 0) throw LayoutError("first piece must use 'anchor'");
-        if (!p.hasAttach || !p.to)
-            throw LayoutError(describe(i, p.attachJoint) +
-                              " has no \"attach\": {\"joint\": .., \"to\": {\"piece\": .., \"joint\": ..}}: "
-                              "in the exact track system every piece names the joint it attaches to");
         checkJointOf(catalog_, p.type, p.attachJoint);
-        const JointRef to = ref(*p.to);
+        const JointRef to = p.to ? ref(*p.to) : firstFreeJointBefore(i);
         if (taken_[to.piece][to.joint]) throw LayoutError("target " + describe(to) + " is already connected");
         const ExactPose target = pose(to);
         placements_.push_back(guarded(describe(i, p.attachJoint) + " on " + describe(to), [&] {
