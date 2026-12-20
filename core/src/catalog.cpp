@@ -7,7 +7,6 @@ namespace train {
 
 namespace {
 
-constexpr double kPi = std::numbers::pi;
 
 PieceType straight(const char* id, double length) {
     PieceType t;

@@ -17,7 +17,6 @@
 #include "track_draw.hpp"
 #include "train/app.hpp"
 #include "train/camera.hpp"
-#include "train/catalog.hpp"
 #include "train/drive_box.hpp"
 #include "train/gamemap.hpp"
 #include "train/locomotive.hpp"
@@ -236,7 +235,7 @@ void pushClick(float x, float y) {
 
 // Loads the GameMap file. On failure the error popup opens over the menu.
 bool loadMap(const std::string& file, State& state) {
-    train::LoadResult r = train::loadGameMapFile(file, train::fleischmannCatalog());
+    train::LoadResult r = train::loadGameMapFile(file);
     if (!r.ok()) {
         std::fprintf(stderr, "error: GameMap '%s': %s\n", file.c_str(), r.error.c_str());
         state.mapFile = file;

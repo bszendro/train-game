@@ -2,6 +2,8 @@
 // The shared test catalog: S100, C90, LC (line then arc) the fake switches SW, TS, TSm and TW, and the buffer stop BS. Round numbers, written by hand.
 #include <numbers>
 
+#include "train/exact_number.hpp"
+#include "train/exact_pose.hpp"
 #include "train/piece_type.hpp"
 
 namespace train::testing {
@@ -94,6 +96,45 @@ inline PieceType makeBS() {
 inline Catalog testCatalog() {
     Catalog c;
     for (PieceType t : {makeS100(), makeC90(), makeLC(), makeSW(), makeTS(), makeTSm(), makeTW(), makeBS()}) c[t.id] = t;
+    return c;
+}
+
+// The exact system's test pieces, as joint tables (the exact placer's input) and as a catalog of
+// the same joints in double. Round numbers, written by hand:
+//   XS  a straight of 250 mm
+//   XC  a curve of radius 400 turning left through 30 degrees (twelve close a ring)
+//   XD  a curve of radius 400 turning left through 15 degrees (two XD and eleven XC close a ring)
+//   XE  as XD, but radius 500 (so a ring made with XE misses by a little)
+//   XT  fake switch: A, B straight on, C 100 mm to the left of B, both heading 0
+//   XB  buffer stop: joint A only
+inline ExactPose exactRoot() { return ExactPose({ExactNumber(), ExactNumber()}, kHalfTurn); }
+
+inline std::vector<ExactPose> exactCurve(int radiusMm, int k) {
+    const ExactNumber r = ExactNumber::fromMm(radiusMm);
+    return {exactRoot(), ExactPose({r * exactSin(k), r - r * exactCos(k)}, k)};
+}
+
+inline ExactJointTable testExactJoints() {
+    ExactJointTable t;
+    t["XS"] = {exactRoot(), ExactPose({ExactNumber::fromMm(250), ExactNumber()}, 0)};
+    t["XC"] = exactCurve(400, 2);
+    t["XD"] = exactCurve(400, 1);
+    t["XE"] = exactCurve(500, 1);
+    t["XT"] = {exactRoot(), ExactPose({ExactNumber::fromMm(250), ExactNumber()}, 0),
+               ExactPose({ExactNumber::fromMm(250), ExactNumber::fromMm(100)}, 0)};
+    t["XB"] = {exactRoot()};
+    return t;
+}
+
+inline Catalog testExactCatalog() {
+    Catalog c;
+    for (const auto& [id, joints] : testExactJoints()) {
+        PieceType t;
+        t.id = id;
+        for (const ExactPose& j : joints) t.joints.push_back({j.position.toVec2(), j.heading * kPi / 12});
+        t.states = {State{std::vector<int>(joints.size(), kDeadEnd)}};
+        c[id] = t;
+    }
     return c;
 }
 

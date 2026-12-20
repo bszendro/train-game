@@ -8,12 +8,13 @@
 #include <numbers>
 #include <unordered_map>
 
+#include "placement.hpp"
+
 namespace train {
 
 namespace {
 
 using nlohmann::json;
-constexpr double kDegToRad = std::numbers::pi / 180.0;
 
 int jointIndex(const json& letter) {
     std::string s = letter.get<std::string>();
@@ -69,7 +70,10 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
 
 }  // namespace
 
-LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bogieSpacing) {
+namespace {
+
+LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides,
+                    double bogieSpacing) {
     LoadResult result;
     try {
         json doc;
@@ -88,62 +92,62 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bog
             sz[0].get<double>() <= 0 || sz[1].get<double>() <= 0)
             throw LayoutError("malformed 'size': expected [width, height], both positive");
         Vec2 size{sz[0].get<double>(), sz[1].get<double>()};
+        // The one place the map's track system is read: it picks the catalog and the placement.
+        if (doc.contains("trackSystem") && !doc["trackSystem"].is_string())
+            throw LayoutError("'trackSystem' must be a string");
+        TrackSystem sys = trackSystem(doc.value("trackSystem", ""), overrides);
         if (!doc.contains("pieces") || !doc["pieces"].is_array())
             throw LayoutError("missing 'pieces' array");
 
-        Layout layout(catalog);
+        std::vector<PieceSpec> pieces;
         std::unordered_map<std::string, int> ids;
-        auto ref = [&](const json& j) {
-            std::string id = j.at("piece").get<std::string>();
-            auto it = ids.find(id);
-            if (it == ids.end()) throw LayoutError("unknown piece id '" + id + "'");
-            return JointRef{it->second, checkedJoint(layout, it->second, j.at("joint"))};
+        auto jointSpec = [&](const json& j) {
+            return JointSpec{j.at("piece").get<std::string>(), jointIndex(j.at("joint"))};
         };
-
         for (const json& p : doc["pieces"]) {
-            std::string type = p.at("type").get<std::string>();
-            if (!catalog.count(type)) throw LayoutError("unknown piece type '" + type + "'");
-            std::string id = p.value("id", "");
-            if (!id.empty() && ids.count(id)) throw LayoutError("duplicate id '" + id + "'");
+            PieceSpec spec;
+            spec.type = p.at("type").get<std::string>();
+            if (!sys.catalog.count(spec.type)) {
+                std::string other = systemOfPieceType(spec.type);
+                if (!other.empty() && other != sys.name) {
+                    std::string id = p.value("id", "");
+                    throw LayoutError("piece " + (id.empty() ? std::to_string(pieces.size()) : "'" + id + "'") +
+                                      ": type '" + spec.type + "' belongs to the " + other +
+                                      " track system, but this map uses the " + sys.name + " system");
+                }
+                throw LayoutError("unknown piece type '" + spec.type + "'");
+            }
+            spec.id = p.value("id", "");
+            if (!spec.id.empty() && ids.count(spec.id))
+                throw LayoutError("duplicate id '" + spec.id + "'");
             // A field of the wrong kind, named with the piece it is on.
             auto badField = [&](const char* key, const char* expected) {
-                std::string name =
-                    id.empty() ? std::to_string(layout.pieces().size()) : "'" + id + "'";
+                std::string name = spec.id.empty() ? std::to_string(pieces.size()) : "'" + spec.id + "'";
                 return LayoutError(std::string(key) + " " + p[key].dump() + " of piece " + name +
-                                   " (" + type + ") is not " + expected);
+                                   " (" + spec.type + ") is not " + expected);
             };
             if (p.contains("state") && !p["state"].is_number_integer())
                 throw badField("state", "an integer");
             if (p.contains("flipDriveBox") && !p["flipDriveBox"].is_boolean())
                 throw badField("flipDriveBox", "true or false");
-            int state = p.value("state", 0);
-            if (p.contains("at") && p.contains("attach"))
-                throw LayoutError("piece '" + type + "' has both 'at' and 'attach'");
-            int index;
-            if (p.contains("at")) {
-                const json& at = p["at"];
-                index = layout.placeAt(type, at.at(0).get<double>(), at.at(1).get<double>(),
-                                       at.at(2).get<double>() * kDegToRad, state, id);
-            } else {
-                if (layout.pieces().empty()) throw LayoutError("first piece must use 'at'");
-                json attach = p.value("attach", json::object());
-                int joint = 0;
-                if (attach.contains("joint")) {
-                    joint = jointIndex(attach["joint"]);
-                    if (joint >= static_cast<int>(catalog.at(type).joints.size()))
-                        throw LayoutError("unknown joint '" + attach["joint"].get<std::string>() +
-                                          "' of '" + type + "'");
-                }
-                std::optional<JointRef> to;
-                if (attach.contains("to")) to = ref(attach["to"]);
-                index = layout.placeAttached(type, joint, to, state, id);
+            spec.state = p.value("state", 0);
+            spec.flipDriveBox = p.value("flipDriveBox", false);
+            if (p.contains("at")) spec.at = p["at"];
+            if (p.contains("anchor")) spec.anchor = p["anchor"];
+            if (p.contains("attach")) {
+                spec.hasAttach = true;
+                json attach = p["attach"];
+                if (attach.contains("joint")) spec.attachJoint = jointIndex(attach["joint"]);
+                if (attach.contains("to")) spec.to = jointSpec(attach["to"]);
             }
-            layout.setFlipDriveBox(index, p.value("flipDriveBox", false));
-            if (!id.empty()) ids[id] = index;
+            if (!spec.id.empty()) ids[spec.id] = static_cast<int>(pieces.size());
+            pieces.push_back(std::move(spec));
         }
-        if (doc.contains("connections")) {
-            for (const json& c : doc["connections"]) layout.connect(ref(c.at(0)), ref(c.at(1)));
-        }
+        std::vector<ConnectionSpec> connections;
+        if (doc.contains("connections"))
+            for (const json& c : doc["connections"])
+                connections.push_back({jointSpec(c.at(0)), jointSpec(c.at(1))});
+        Layout layout = sys.placer->place(sys.catalog, pieces, connections);
         std::optional<TrainSetup> train;
         if (doc.contains("train")) train = loadTrain(doc["train"], layout, ids, bogieSpacing);
         result.map = GameMap{size, std::move(layout), train};
@@ -157,8 +161,8 @@ LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bog
     return result;
 }
 
-LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog,
-                           double bogieSpacing) {
+LoadResult loadFile(const std::string& path, const TrackSystemOverrides& overrides,
+                    double bogieSpacing) {
     std::ifstream in(path, std::ios::binary);
     std::error_code ec;
     if (!in || std::filesystem::is_directory(path, ec)) {
@@ -168,7 +172,26 @@ LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog,
     }
     std::stringstream text;
     text << in.rdbuf();
-    return loadGameMap(text.str(), catalog, bogieSpacing);
+    return loadWith(text.str(), overrides, bogieSpacing);
+}
+
+}  // namespace
+
+LoadResult loadGameMap(std::string_view text, double bogieSpacing) {
+    return loadWith(text, {}, bogieSpacing);
+}
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bogieSpacing) {
+    return loadWith(text, {catalog, std::nullopt}, bogieSpacing);
+}
+LoadResult loadGameMap(std::string_view text, const Catalog& catalog, const ExactJointTable& exactJoints,
+                       double bogieSpacing) {
+    return loadWith(text, {catalog, exactJoints}, bogieSpacing);
+}
+LoadResult loadGameMapFile(const std::string& path, double bogieSpacing) {
+    return loadFile(path, {}, bogieSpacing);
+}
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, double bogieSpacing) {
+    return loadFile(path, {catalog, std::nullopt}, bogieSpacing);
 }
 
 }  // namespace train

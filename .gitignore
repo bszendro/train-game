@@ -1,2 +1,8 @@
 build/
 testing-log/
+
+# geometry.py previews; the SVGs are the source
+.scratch/exact-track-system/drawings/*.png
+
+# Python bytecode
+__pycache__/

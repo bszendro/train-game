@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Throwaway prototype for the exact track system (see spec.md beside this file).
 
-Holds the proposed piece set in exact arithmetic (8 rational coefficients, headings in steps of
-7.5°), builds the proposed default
-layout from one anchor piece, checks every declared connection by exact equality, and renders:
+Holds the proposed piece set in exact arithmetic (4 rational coefficients, headings in steps of
+15°), builds the proposed default layout from one anchor piece, checks every declared connection
+by exact equality, checks the pieces' bodies (ballast beds) for clearance, and renders:
 
   drawings/pieces.svg    one panel per piece type, joints labelled with their exact coordinates
   drawings/layout.svg    the new default layout
-  drawings/limit.svg     why a curved switch's C can't land on the concentric R2 circle in < 90°
   drawings/*.png         rough raster previews of the same (no text), for a quick look
 
 Run: python3 .scratch/exact-track-system/geometry.py
@@ -28,39 +27,40 @@ OUT = os.path.join(HERE, "drawings")
 
 
 # ---------------------------------------------------------------------------------------------
-# Exact numbers. Q4: a + b√2 + c√3 + d√6 with rational a, b, c, d (the field Q(√2, √3)).
-# Q: x + y·γ with x, y in Q4 and γ = 2·cos 7.5° = √(2 + 2·cos 15°), so γ² = 2 + (√6 + √2)/2 is
-# in Q4. That is 8 rational coefficients: enough for cos and sin of every multiple of 7.5°.
-# 1, √2, √3, √6, γ, √2γ, √3γ, √6γ are linearly independent over Q (the field has degree 8), so
-# two numbers are equal exactly when their eight coefficients are.
+# Exact numbers. Q: a + b√2 + c√3 + d√6 with rational a, b, c, d: the field Q(√2, √3), which holds
+# cos and sin of every multiple of 15°. 1, √2, √3 and √6 are linearly independent over Q, so two
+# numbers are equal exactly when their four coefficients are.
 
 
-class Q4:
+class Q:
     __slots__ = ("v",)
 
     def __init__(self, a=0, b=0, c=0, d=0):
         self.v = (F(a), F(b), F(c), F(d))
 
     @staticmethod
-    def of(x) -> "Q4":
-        return x if isinstance(x, Q4) else Q4(x)
+    def of(x) -> "Q":
+        return x if isinstance(x, Q) else Q(x)
 
     def __add__(self, o):
-        o = Q4.of(o)
-        return Q4(*(x + y for x, y in zip(self.v, o.v)))
+        o = Q.of(o)
+        return Q(*(x + y for x, y in zip(self.v, o.v)))
 
     __radd__ = __add__
 
     def __neg__(self):
-        return Q4(*(-x for x in self.v))
+        return Q(*(-x for x in self.v))
 
     def __sub__(self, o):
-        return self + (-Q4.of(o))
+        return self + (-Q.of(o))
+
+    def __rsub__(self, o):
+        return Q.of(o) - self
 
     def __mul__(self, o):
         a1, b1, c1, d1 = self.v
-        a2, b2, c2, d2 = Q4.of(o).v
-        return Q4(
+        a2, b2, c2, d2 = Q.of(o).v
+        return Q(
             a1 * a2 + 2 * b1 * b2 + 3 * c1 * c2 + 6 * d1 * d2,
             a1 * b2 + b1 * a2 + 3 * c1 * d2 + 3 * d1 * c2,
             a1 * c2 + c1 * a2 + 2 * b1 * d2 + 2 * d1 * b2,
@@ -70,7 +70,7 @@ class Q4:
     __rmul__ = __mul__
 
     def __eq__(self, o):
-        return self.v == Q4.of(o).v
+        return self.v == Q.of(o).v
 
     def __hash__(self):
         return hash(self.v)
@@ -81,6 +81,9 @@ class Q4:
 
     def is_zero(self):
         return not any(self.v)
+
+    def denominators(self):
+        return [c.denominator for c in self.v]
 
     def __repr__(self):
         terms = []
@@ -101,108 +104,34 @@ class Q4:
 
 def _conj(x, s2, s3):
     a, b, c, d = x.v
-    return Q4(a, s2 * b, s3 * c, s2 * s3 * d)
+    return Q(a, s2 * b, s3 * c, s2 * s3 * d)
 
 
-def inv4(x: Q4) -> Q4:
+def inv(x) -> Q:
     """1/x, exact: multiply by the three conjugates, which makes the denominator rational."""
+    x = Q.of(x)
     y = _conj(x, -1, 1) * _conj(x, 1, -1) * _conj(x, -1, -1)
     n = x * y
     assert n.v[1] == n.v[2] == n.v[3] == 0 and n.v[0] != 0
     return y * (1 / n.v[0])
 
 
-GAMMA2 = Q4(2, F(1, 2), 0, F(1, 2))   # γ² = 2 + (√2 + √6)/2 = 2 + 2·cos 15°
-
-
-class Q:
-    __slots__ = ("x", "y")
-
-    def __init__(self, a=0, b=0, c=0, d=0):
-        self.x, self.y = Q4(a, b, c, d), Q4()
-
-    @staticmethod
-    def pair(x, y) -> "Q":
-        q = Q.__new__(Q)
-        q.x, q.y = Q4.of(x), Q4.of(y)
-        return q
-
-    @staticmethod
-    def of(v) -> "Q":
-        return v if isinstance(v, Q) else Q.pair(v, 0)
-
-    def __add__(self, o):
-        o = Q.of(o)
-        return Q.pair(self.x + o.x, self.y + o.y)
-
-    __radd__ = __add__
-
-    def __neg__(self):
-        return Q.pair(-self.x, -self.y)
-
-    def __sub__(self, o):
-        return self + (-Q.of(o))
-
-    def __rsub__(self, o):
-        return Q.of(o) - self
-
-    def __mul__(self, o):
-        o = Q.of(o)
-        return Q.pair(self.x * o.x + self.y * o.y * GAMMA2, self.x * o.y + self.y * o.x)
-
-    __rmul__ = __mul__
-
-    def __eq__(self, o):
-        o = Q.of(o)
-        return self.x == o.x and self.y == o.y
-
-    def __hash__(self):
-        return hash((self.x, self.y))
-
-    def __float__(self):
-        return float(self.x) + float(self.y) * math.sqrt(float(GAMMA2))
-
-    @property
-    def v(self):
-        return self.x.v + self.y.v
-
-    def __repr__(self):
-        if self.y.is_zero():
-            return repr(self.x)
-        ys = repr(self.y)
-        ys = f"({ys})γ" if any(ch in ys for ch in "+- ") else f"{ys}γ"
-        return ys if self.x.is_zero() else f"{self.x!r} + {ys}"
-
-    def denominators(self):
-        return [c.denominator for c in self.v]
-
-
-def inv(q) -> Q:
-    """1/q, exact: (x + yγ)⁻¹ = (x − yγ) / (x² − y²γ²)."""
-    q = Q.of(q)
-    n = q.x * q.x - q.y * q.y * GAMMA2
-    ni = inv4(n)
-    return Q.pair(q.x * ni, -(q.y * ni))
-
-
 SQ3 = Q(0, 0, 1, 0)
-N = 48            # headings and rotations count in steps of 7.5°; a half turn is 24 steps
+STEP = 15         # degrees per heading step
+N = 24            # headings and rotations count in steps of 15°; a half turn is 12 steps
 HALF_TURN = N // 2
 
-# cos and sin of k·7.5°, k = 0..47, built by repeated exact rotation from cos 7.5° and sin 7.5°.
+# cos and sin of k·15°, k = 0..23, built by repeated exact rotation from cos 15° and sin 15°.
 C15 = Q(0, F(1, 4), 0, F(1, 4))   # (√6 + √2) / 4
 S15 = Q(0, F(-1, 4), 0, F(1, 4))  # (√6 − √2) / 4
-C75 = Q.pair(0, F(1, 2))                        # cos 7.5° = γ/2
-S75 = Q.pair(0, S15.x * inv4(GAMMA2))           # sin 7.5° = sin 15° / γ = sin 15°·γ / γ²
 COS, SIN = [Q(1)], [Q(0)]
 for _ in range(N - 1):
     c, s = COS[-1], SIN[-1]
-    COS.append(c * C75 - s * S75)
-    SIN.append(s * C75 + c * S75)
-assert COS[2] == C15 and SIN[2] == S15
-assert COS[12] == 0 and SIN[12] == 1 and COS[24] == -1 and SIN[24] == 0
-assert COS[4] == SQ3 * F(1, 2) and SIN[4] == F(1, 2)
-assert C75 * C75 + S75 * S75 == 1
+    COS.append(c * C15 - s * S15)
+    SIN.append(s * C15 + c * S15)
+assert COS[6] == 0 and SIN[6] == 1 and COS[12] == -1 and SIN[12] == 0
+assert COS[2] == SQ3 * F(1, 2) and SIN[2] == F(1, 2)
+assert C15 * C15 + S15 * S15 == 1
 
 
 def rot(k: int, p):
@@ -219,21 +148,23 @@ def fpt(p):
 # Design constants. Free (rational) choices first, then what follows from them exactly.
 
 R1 = Q(F(713, 2))       # 356.5 mm, as Fleischmann's 6120
-SLIP = 250              # double slip / crossing length: its diagonal joints lie at ±125 along x
+BASE = 250              # the base length: straights, switches, counter curves and the slip
+SLIP = BASE             # double slip / crossing length: its diagonal joints lie at ±125 along x
 HALF = Q(SLIP // 2) * (2 - SQ3)   # half the track spacing: 125·tan 15° = 125(2 − √3) ≈ 33.494
 D = HALF * 2                      # track spacing: 250(2 − √3) = 500 − 250√3 ≈ 66.987
 R2 = R1 + D                       # ≈ 423.49, concentric with R1
-SWITCH = 200            # standard switch and counter curve length along the track
+SWITCH = BASE           # standard switch and counter curve length along the track
+BODY = F(164, 5)         # 32.8 mm: a piece's body (ballast bed) width, the same for every piece
 STUB = 50               # buffer stop drawn length
 
 assert float(D) > 66.98 and float(D) < 66.99
 # tan 15° = 2 − √3, so (125, HALF) points exactly along 15°: 125·sin 15° == HALF·cos 15°.
-assert Q(125) * SIN[2] == HALF * COS[2]
+assert Q(SLIP // 2) * SIN[1] == HALF * COS[1]
 
 
 # ---------------------------------------------------------------------------------------------
 # Floating-point path fitting. Only joints are exact; a path is whatever simple curve fits
-# between its two joints: a line, an arc, an arc then a line, or two arcs (a biarc).
+# between its two joints: a line, an arc, an arc then a line, or a line then an arc.
 
 def norm_angle(a):
     while a <= -math.pi:
@@ -257,27 +188,6 @@ def arc_from(p, th, r, sweep):
     a0 = th - n * math.pi / 2
     end = (c[0] + r * math.cos(a0 + sweep), c[1] + r * math.sin(a0 + sweep))
     return seg_arc(c, r, a0, sweep), end
-
-
-def arc_through(p, t, q):
-    """The arc leaving p with unit tangent t and passing through q."""
-    n = (-t[1], t[0])
-    v = (q[0] - p[0], q[1] - p[1])
-    vn = v[0] * n[0] + v[1] * n[1]
-    if abs(vn) < 1e-12:
-        return seg_line(p, q), math.inf
-    rs = (v[0] ** 2 + v[1] ** 2) / (2 * vn)
-    c = (p[0] + rs * n[0], p[1] + rs * n[1])
-    a0 = math.atan2(p[1] - c[1], p[0] - c[0])
-    a1 = math.atan2(q[1] - c[1], q[0] - c[0])
-    sw = a1 - a0
-    if rs > 0:
-        while sw <= 0:
-            sw += 2 * math.pi
-    else:
-        while sw >= 0:
-            sw -= 2 * math.pi
-    return seg_arc(c, abs(rs), a0, sw), abs(rs)
 
 
 def fit(p0, th0, p1, th1):
@@ -314,29 +224,7 @@ def fit(p0, th0, p1, th1):
                     arc, _ = arc_from(s, th0, r, phi)
                     segs = ([seg_line(p0, s)] if t > 1e-9 else []) + [arc]
                 return segs, r
-    # Biarc with equal tangent lengths.
-    t0 = (math.cos(th0), math.sin(th0))
-    t1 = (math.cos(th1), math.sin(th1))
-    v = (dx, dy)
-    vt = v[0] * (t0[0] + t1[0]) + v[1] * (t0[1] + t1[1])
-    tt = t0[0] * t1[0] + t0[1] * t1[1]
-    vv = dx * dx + dy * dy
-    if abs(1 - tt) < 1e-12:
-        dd = vv / (4 * (v[0] * t1[0] + v[1] * t1[1]))
-    else:
-        dd = (-vt + math.sqrt(vt * vt + 2 * (1 - tt) * vv)) / (2 * (1 - tt))
-    pm = ((p0[0] + dd * t0[0] + p1[0] - dd * t1[0]) / 2, (p0[1] + dd * t0[1] + p1[1] - dd * t1[1]) / 2)
-    s1, r1 = arc_through(p0, t0, pm)
-    s2r, r2 = arc_through(p1, (-t1[0], -t1[1]), pm)
-    s2 = reverse_seg(s2r)
-    return [s1, s2], min(r1, r2)
-
-
-def reverse_seg(s):
-    if s[0] == "L":
-        return ("L", s[2], s[1])
-    _, c, r, a0, sw = s
-    return ("A", c, r, a0 + sw, -sw)
+    raise ValueError(f"no path fits between {p0} @ {th0} and {p1} @ {th1}")
 
 
 def sample(seg, step=2.0):
@@ -368,114 +256,102 @@ def seg_length(seg):
 
 
 class PieceType:
-    def __init__(self, id, desc, joints, paths=(), states=(), stub=0, explicit=None):
+    def __init__(self, id, desc, joints, paths=(), states=(), stub=0, explicit=None, trims=None):
         self.id = id
         self.desc = desc
-        # joints: name -> ((Q x, Q y), heading in 7.5° steps, pointing out of the piece)
+        # joints: name -> ((Q x, Q y), heading in 15° steps, pointing out of the piece)
         self.joints = {n: ((Q.of(p[0]), Q.of(p[1])), h % N) for n, (p, h) in joints.items()}
         self.paths = {}  # (from, to) -> (segments, tightest radius)
         for a, b in paths:
             (pa, ha), (pb, hb) = self.joints[a], self.joints[b]
             # Travel enters at a against its outward heading, leaves at b along b's heading.
-            self.paths[(a, b)] = fit(fpt(pa), math.radians(7.5 * ha + 180), fpt(pb), math.radians(7.5 * hb))
+            self.paths[(a, b)] = fit(fpt(pa), math.radians(STEP * ha + 180), fpt(pb), math.radians(STEP * hb))
         for key, segs in (explicit or {}).items():
             radii = [g[2] for g in segs if g[0] == "A"]
             self.paths[key] = (segs, min(radii) if radii else math.inf)
         self.states = list(states)
         self.stub = stub
+        # joint -> path whose body is trimmed by the strip ahead of that joint (see end_face_check)
+        self.trims = dict(trims or {})
 
 
 def straight(id, L):
-    return PieceType(id, f"Straight, {L} mm", {"A": ((0, 0), 24), "B": ((L, 0), 0)}, [("A", "B")])
+    return PieceType(id, f"Straight, {L} mm", {"A": ((0, 0), HALF_TURN), "B": ((L, 0), 0)}, [("A", "B")])
 
 
 def curve(id, r, k, rname):
-    """A plain curve of radius r through k·7.5°."""
+    """A plain curve of radius r through k·15°."""
     return PieceType(
-        id, f"Curve, {rname} ≈ {float(r):.2f} mm, {7.5 * k:g}°",
-        {"A": ((0, 0), 24), "B": ((r * SIN[k], r - r * COS[k]), k)}, [("A", "B")])
+        id, f"Curve, {rname} ≈ {float(r):.2f} mm, {STEP * k:g}°",
+        {"A": ((0, 0), HALF_TURN), "B": ((r * SIN[k], r - r * COS[k]), k)}, [("A", "B")])
 
 
 def counter(id, side):
     return PieceType(
-        id, f"Counter curve {'left' if side > 0 else 'right'}, 200 mm along, 15°: "
+        id, f"Counter curve {'left' if side > 0 else 'right'}, {SWITCH} mm along, 15°: "
         "brings a switch branch back parallel at the track spacing",
-        {"A": ((0, 0), 24), "B": ((SWITCH, side * HALF), 2 * side)}, [("A", "B")])
+        {"A": ((0, 0), HALF_TURN), "B": ((SWITCH, side * HALF), side)}, [("A", "B")])
 
 
 def std_switch(id, side):
     return PieceType(
-        id, f"Standard switch {'left' if side > 0 else 'right'}, 200 mm, 15°",
-        {"A": ((0, 0), 24), "B": ((SWITCH, 0), 0), "C": ((SWITCH, side * HALF), 2 * side)},
+        id, f"Standard switch {'left' if side > 0 else 'right'}, {SWITCH} mm, 15°",
+        {"A": ((0, 0), HALF_TURN), "B": ((SWITCH, 0), 0), "C": ((SWITCH, side * HALF), side)},
         [("A", "B"), ("A", "C")], ["A→B", "A→C"])
 
 
 def three_way(id):
     return PieceType(
-        id, "Three-way switch, 200 mm, 15° each side",
-        {"A": ((0, 0), 24), "B": ((SWITCH, 0), 0), "C": ((SWITCH, HALF), 2),
-         "D": ((SWITCH, -HALF), -2)},
+        id, f"Three-way switch, {SWITCH} mm, 15° each side",
+        {"A": ((0, 0), HALF_TURN), "B": ((SWITCH, 0), 0), "C": ((SWITCH, HALF), 1),
+         "D": ((SWITCH, -HALF), -1)},
         [("A", "B"), ("A", "C"), ("A", "D")], ["A→B", "A→C (left)", "A→D (right)"])
 
 
 def crossing(id, slips):
-    joints = {"A": ((0, 0), 24), "B": ((SLIP, 0), 0), "C": ((0, -HALF), 26), "D": ((SLIP, HALF), 2)}
+    joints = {"A": ((0, 0), HALF_TURN), "B": ((SLIP, 0), 0), "C": ((0, -HALF), HALF_TURN + 1), "D": ((SLIP, HALF), 1)}
     paths = [("A", "B"), ("C", "D")] + ([("A", "D"), ("C", "B")] if slips else [])
     return PieceType(
         id, ("Double slip" if slips else "Crossing") + f", {SLIP} mm, 15°", joints, paths,
         ["crossing: A↔B, C↔D", "branch: A↔D, C↔B"] if slips else [])
 
 
-# The crossover between the loops in a loop end spans 75°: an inner switch on R1 and an outer
-# switch on R2, each with a 45° through route, whose branches meet directly. Each branch is a
-# single arc, with no straight: the inner one turns 22.5°, the outer one the remaining 52.5°. Work
-# in the frame of a left-turning inner switch: root at the origin heading east, loops' centre
-# O = (0, R1). The outer switch's root is on R2, 75° round, pointing back. Given the turn at the
-# meeting point, the two arc radii XA and XB follow from one 2 × 2 linear system; with 22.5° the
-# meeting point XP lands almost exactly half way across and half way round.
-_XS, _XH, _XT = 10, 3, 6      # span, turn at the meeting point, through routes: in 7.5° steps
-_OUTER_ROOT = (R2 * SIN[_XS], R1 - R2 * COS[_XS])
-_u = (SIN[_XH], 1 - COS[_XH])                       # inner arc: XP = XA·u
-_v = (SIN[_XS] - SIN[_XH], COS[_XH] - COS[_XS])     # outer arc: root = XP + XB·v
-_det = inv(_u[0] * _v[1] - _u[1] * _v[0])
-XA = (_OUTER_ROOT[0] * _v[1] - _v[0] * _OUTER_ROOT[1]) * _det
-XB = (_u[0] * _OUTER_ROOT[1] - _OUTER_ROOT[0] * _u[1]) * _det
-XP = (XA * _u[0], XA * _u[1])
-assert XP[0] + XB * _v[0] == _OUTER_ROOT[0] and XP[1] + XB * _v[1] == _OUTER_ROOT[1]
-_rel = rot(-(_XS + HALF_TURN), (XP[0] - _OUTER_ROOT[0], XP[1] - _OUTER_ROOT[1]))  # XP from outer root
+# The crossover between the loops in a loop end spans 60° and is built Fleischmann's way: from a
+# mirror pair of curved switches, joined outer B to inner C. A→B is an R1 arc through 30°; A→C is
+# a straight lead of D, then the same R1 arc, so C is B moved D along the root's axis. On the inner
+# loop the switch's root sits at the row and B carries the loop round; its C leads out. The mirror
+# switch sits 60° up the outer loop, root pointing up, and the outer loop runs through its C route.
+# The crossover route is lead + R1 60°: the inner R1 circle moved D along the rows. With θ = 30°
+# and lead = D the outer loop meets the row and the 90° point exactly where the concentric R2 loop
+# would (checked in default_layout), so only the 30°–90° stretch leaves the R2 circle.
+# Its two routes are the same circle moved D, so their bodies only part about 34° round: at B the
+# C route's body still crosses B's end face. As on Fleischmann's 6174/6175, the C route's body is
+# trimmed where it enters the strip ahead of B (see end_face_check), so a plain piece fits at B.
+CS_TURN = 2               # 30°, in 15° steps
 
 
-def inner_curved_switch(id):
-    """BWI, a right switch, for the inner loop: B = R1 45°; C = an arc of XA through 22.5°."""
-    b = (R1 * SIN[_XT], -(R1 - R1 * COS[_XT]))
+def curved_switch(id, side):
+    """BW30L (side +1) / BW30R (−1): B = R1 30°; C = a straight of D, then R1 30°."""
+    b = (R1 * SIN[CS_TURN], side * (R1 - R1 * COS[CS_TURN]))
     return PieceType(
-        id, f"Curved switch, right, inner: B = R1 45°; C = r{float(XA):.0f} 22.5°",
-        {"A": ((0, 0), 24), "B": (b, -_XT), "C": ((XP[0], -XP[1]), -_XH)},
-        [("A", "B"), ("A", "C")], ["A→B", "A→C"])
-
-
-def outer_curved_switch(id):
-    """BWO, a left switch, for the outer loop: B = R2 45°; C = an arc of XB through 52.5°."""
-    b = (R2 * SIN[_XT], R2 - R2 * COS[_XT])
-    return PieceType(
-        id, f"Curved switch, left, outer: B = R2 45°; C = r{float(XB):.0f} 52.5°",
-        {"A": ((0, 0), 24), "B": (b, _XT), "C": ((_rel[0], -_rel[1]), _XS - _XH)},
-        [("A", "B"), ("A", "C")], ["A→B", "A→C"])
+        id, f"Curved switch {'left' if side > 0 else 'right'}: B = R1 30°; C = {float(D):.1f} straight + R1 30°",
+        {"A": ((0, 0), HALF_TURN), "B": (b, side * CS_TURN), "C": ((b[0] + D, b[1]), side * CS_TURN)},
+        [("A", "B"), ("A", "C")], ["A→B", "A→C"], trims={"B": ("A", "C")})
 
 
 def buffer_stop(id):
-    return PieceType(id, f"Buffer stop (drawn {STUB} mm)", {"A": ((0, 0), 24)}, [], ["dead end"], STUB)
+    return PieceType(id, f"Buffer stop (drawn {STUB} mm)", {"A": ((0, 0), HALF_TURN)}, [], ["dead end"], STUB)
 
 
 CATALOG = {t.id: t for t in [
-    straight("G200", 200), straight("G100", 100), straight("G50", 50),
-    curve("R1-30", R1, 4, "R1"), curve("R1-15", R1, 2, "R1"),
-    curve("R2-30", R2, 4, "R2"), curve("R2-15", R2, 2, "R2"),
+    straight("G250", 250),
+    curve("R1-30", R1, 2, "R1"), curve("R1-15", R1, 1, "R1"),
+    curve("R2-30", R2, 2, "R2"), curve("R2-15", R2, 1, "R2"),
     counter("GK15L", 1), counter("GK15R", -1),
     std_switch("W15L", 1), std_switch("W15R", -1),
     three_way("DW15"),
     crossing("DKW15", True), crossing("X15", False),
-    inner_curved_switch("BWI"), outer_curved_switch("BWO"),
+    curved_switch("BW30L", 1), curved_switch("BW30R", -1),
     buffer_stop("P"),
 ]}
 
@@ -560,67 +436,84 @@ class Layout:
         return reduce(lambda x, y: x * y // math.gcd(x, y), ds, 1)
 
 
+GLOBAL_DENOMINATOR = 8
+
+
+def catalog_denominator():
+    """LCM of the denominators of every catalog joint, turned to each of the N headings.
+
+    A placed joint is the anchor plus a sum of such vectors, so this bounds every layout's denominator.
+    """
+    ds = [1]
+    for t in CATALOG.values():
+        for j in t.joints.values():
+            for k in range(N):
+                p = rot(k, j[0])
+                ds += p[0].denominators() + p[1].denominators()
+    return reduce(lambda x, y: x * y // math.gcd(x, y), ds, 1)
+
+
 def default_layout():
     """The new default: Gleisplan.jpg's topology on the exact system, built counter-clockwise.
 
     Rows from top (inside the loops) to bottom: a (2D), b (D), c (0, inner loop), d (-D, outer
     loop), e (-2D). x = 0 is where both loops' west half circles meet the rows; x = 2000 the east.
-    The loops are joined by a 75° crossover in each end: an inner switch (BWI) and an outer switch
-    (BWO) whose branches meet directly. The east crossover is the west one turned by 75° about the
-    loops' centre, so it uses the same two piece types, not mirror images.
+    The loops are joined by a 60° crossover in each end, Fleischmann's way: a curved switch at the
+    end of row c on the inner loop, whose C meets the B of its mirror image 60° up the outer loop.
+    The east end is the west end mirrored about x = 1000, so each end uses one BW30L and one BW30R.
     """
     L = Layout("default")
     # Row c, west to east. The anchor: the inner loop's west curved switch, root at the origin.
-    L.anchor("BWI", (0, 0), 24, "bwi-west")           # root east; B and C curve away west
-    L.attach("W15L", to=("bwi-west", "A"), pid="sw-c-west")    # root to root; C → row b
-    L.chain(*["G200"] * 8)
+    L.anchor("BW30R", (0, 0), HALF_TURN, "cs-west-inner")    # root east; B and C curve away west
+    L.attach("W15L", to=("cs-west-inner", "A"), pid="sw-c-west")    # root to root; C → row b
+    L.chain(*["G250"] * 6)
     L.attach("DW15", joint="B", pid="three-way")      # root east; C → row d slip, D → row b
-    L.attach("R1-30", to=("three-way", "A"))          # east end, inner: 0° → 30°
-    L.attach("BWI", joint="B", pid="bwi-east")        # 30° → 75°, root up the curve
-    L.attach("R1-15", to=("bwi-east", "A"))
-    L.chain(*["R1-30"] * 3)                            # to the top
-    L.chain(*["G200"] * 10)                            # top row, inner, westwards
-    L.chain("R1-15", *["R1-30"] * 4)                   # west end, inner, down to the BWI's B
-    L.connect((L.last, "B"), ("bwi-west", "B"))       # inner loop closes
+    L.attach("BW30L", to=("three-way", "A"), pid="cs-east-inner")   # root to root, as in the west
+    L.chain(*["R1-30"] * 5)                            # east end, inner, to the top
+    L.chain(*["G250"] * 8)                             # top row, inner, westwards
+    L.chain(*["R1-30"] * 5)                            # west end, inner, down to the switch's B
+    L.connect((L.last, "B"), ("cs-west-inner", "B"))  # inner loop closes
 
-    # West crossover: the outer switch's C meets the inner switch's C directly.
-    L.attach("BWO", joint="C", to=("bwi-west", "C"), pid="bwo-west")   # root 75° up the curve
-    L.attach("R2-30", to=("bwo-west", "B"))           # down to row d
+    # West crossover: the outer switch's B meets the inner switch's C; its root points up the loop.
+    L.attach("BW30L", joint="B", to=("cs-west-inner", "C"), pid="cs-west-outer")
+    L.attach("R2-30", to=("cs-west-outer", "C"))      # the outer loop leaves through C, to row d
     L.attach("W15R", pid="sw-d-west")                 # row d; C → row e
-    L.chain(*["G200"] * 6, "G100", "G50")
+    L.chain(*["G250"] * 5)
     L.attach("DKW15", pid="slip")
-    L.attach("G200", to=("slip", "B"))
-    # East end: the west end's crossover turned by 75°; the outer switch's root is at row d.
-    L.attach("BWO", pid="bwo-east")
-    L.attach("R2-15", to=("bwo-east", "B"))
-    L.chain(*["R2-30"] * 4)                            # to the top
-    L.chain(*["G200"] * 10)                            # top row, outer
-    L.chain("R2-15", *["R2-30"] * 3)                   # down the west end
-    L.connect((L.last, "B"), ("bwo-west", "A"))       # outer loop closes
-    L.connect(("bwo-east", "C"), ("bwi-east", "C"))   # east crossover meets
+    L.attach("G250", to=("slip", "B"))
+    # East end, the west one mirrored: R2-30 up from row d, the outer switch entered at C.
+    L.attach("R2-30")
+    L.attach("BW30R", joint="C", pid="cs-east-outer")
+    L.attach("R1-30", to=("cs-east-outer", "A"))      # 60° → 90° on R1, about a moved centre
+    L.chain(*["R2-30"] * 3)                            # back on the concentric R2, to the top
+    L.chain(*["G250"] * 8)                             # top row, outer
+    L.chain(*["R2-30"] * 3)                            # down the west end to the 90° point
+    L.attach("R1-30", pid="r1-west-outer")            # 90° → 60° on R1, to the switch's root
+    L.connect((L.last, "B"), ("cs-west-outer", "A"))  # outer loop closes
+    L.connect(("cs-east-outer", "B"), ("cs-east-inner", "C"))   # east crossover meets
     L.connect(("slip", "D"), ("three-way", "C"))      # row c's three-way into row d's slip
 
     # Row b: from sw-c-west's branch, a counter curve back to parallel, then a switch to row a.
     L.attach("GK15L", joint="B", to=("sw-c-west", "C"))
     L.attach("W15L", to=(L.last, "A"), pid="sw-b")
-    L.chain(*["G200"] * 5)
+    L.chain(*["G250"] * 3)
     L.attach("GK15R", pid="b-last")
     L.connect(("b-last", "B"), ("three-way", "D"))
 
     # Row a: a siding from row b's switch, ending in a counter curve and a buffer stop.
     L.attach("GK15L", joint="B", to=("sw-b", "C"))
-    L.attach("G200", to=(L.last, "A"))
-    L.chain("G200", "G200")
+    L.attach("G250", to=(L.last, "A"))
+    L.chain("G250")
     L.attach("GK15L")
     L.attach("P")
 
     # Row e: a siding from row d's switch; its switch branches into the slip.
     L.attach("GK15R", joint="B", to=("sw-d-west", "C"))
-    L.attach("G200", to=(L.last, "A"))
-    L.chain("G200", "G200", "G200", "G100", "G50")
+    L.attach("G250", to=(L.last, "A"))
+    L.chain("G250", "G250")
     L.attach("W15L", pid="sw-e")
     L.connect(("sw-e", "C"), ("slip", "C"))
-    L.chain("G100", "G100", "G200")
+    L.chain("G250", "G250")
     L.attach("P")
     return L
 
@@ -635,6 +528,247 @@ def on_circle_check(L, centre, radius, pids):
             if not (dx * dx + dy * dy == r2):
                 return False, (pid, j)
     return True, None
+
+
+# ---------------------------------------------------------------------------------------------
+# Clearance at joints. Real pieces have bodies (a ballast bed BODY wide, ending square to the
+# track), so the pieces attached to two neighbouring joints of one piece must not overlap. Model
+# each neighbour as a rectangle BODY wide and BODY long, starting at its joint, and check every
+# pair of joints of every piece type. The bound this enforces: a joint h to the side of another,
+# turned by θ, clears it when h ≥ (BODY/2)(1 + cos θ).
+
+def neighbour_box(p, h):
+    a = math.radians(STEP * h)
+    t, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    x, y = fpt(p)
+    w = BODY / 2
+    return [(x + u * t[0] + v * n[0], y + u * t[1] + v * n[1]) for u, v in ((0, -w), (BODY, -w), (BODY, w), (0, w))]
+
+
+def overlap_depth(P, R):
+    """How far two convex polygons overlap (separating axis theorem); <= 0 means they don't."""
+    depth = math.inf
+    for poly in (P, R):
+        for i in range(len(poly)):
+            (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+            ax = (y0 - y1, x1 - x0)
+            n = math.hypot(*ax)
+            ax = (ax[0] / n, ax[1] / n)
+            pp = [q[0] * ax[0] + q[1] * ax[1] for q in P]
+            rr = [q[0] * ax[0] + q[1] * ax[1] for q in R]
+            depth = min(depth, min(max(pp), max(rr)) - max(min(pp), min(rr)))
+    return depth
+
+
+def clearance_check():
+    """(ok, [(type id, joint, joint, overlap mm)]) over every pair of joints of every piece type."""
+    bad = []
+    for t in CATALOG.values():
+        js = list(t.joints.items())
+        for i in range(len(js)):
+            for j in range(i + 1, len(js)):
+                (n1, (p1, h1)), (n2, (p2, h2)) = js[i], js[j]
+                d = overlap_depth(neighbour_box(p1, h1), neighbour_box(p2, h2))
+                if d > 1e-9:
+                    bad.append((t.id, n1, n2, d))
+    return not bad, bad
+
+
+# End faces. A piece's body ends square at each joint. That end face must be clear of the bodies of
+# the piece's other routes, so the pieces attached there fit against a clean end. The one exception
+# is declared per piece type (PieceType.trims): the body of that route is trimmed by the strip
+# ahead of the joint, BODY wide and TRIM_LEN long, where the neighbour at the joint goes.
+
+TRIM_LEN = 80.0
+
+
+def face_segment(p, h):
+    a = math.radians(STEP * h)
+    n = (-math.sin(a), math.cos(a))
+    w = float(BODY) / 2
+    return (p[0] - w * n[0], p[1] - w * n[1]), (p[0] + w * n[0], p[1] + w * n[1])
+
+
+def strip_polygon(p, h, length=TRIM_LEN):
+    """The strip ahead of a joint (p, heading h out of the piece): BODY wide, `length` long."""
+    a = math.radians(STEP * h)
+    t, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    w = float(BODY) / 2
+    return [(p[0] + u * t[0] + v * n[0], p[1] + u * t[1] + v * n[1])
+            for u, v in ((0, -w), (length, -w), (length, w), (0, w))]
+
+
+def in_convex(poly, q):
+    sgn = 0
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        c = (x1 - x0) * (q[1] - y0) - (y1 - y0) * (q[0] - x0)
+        if c != 0:
+            if sgn and (c > 0) != (sgn > 0):
+                return False
+            sgn = c
+    return True
+
+
+def end_face_check():
+    """(ok, rows): for each piece type, joint and route not ending there, the clearance between the
+    joint's end face and that route's body (negative = the body crosses the face), and whether it
+    is a declared trim. ok when every crossing is a declared trim."""
+    rows, ok = [], True
+    w = float(BODY) / 2
+    for t in CATALOG.values():
+        for j, (p, h) in t.joints.items():
+            f0, f1 = face_segment(fpt(p), h)
+            for key, (segs, _) in t.paths.items():
+                if j in key:
+                    continue
+                c = min(_seg_dist((x, y), f0, f1) for s in segs for x, y, _, _ in sample(s, 0.2)) - w
+                trimmed = t.trims.get(j) == key
+                if c <= 0 and not trimmed:
+                    ok = False
+                if trimmed and c > 0:
+                    ok = False          # a declared trim that isn't needed
+                rows.append((t.id, j, key, c, trimmed))
+    return ok, rows
+
+
+def trim_extent(t, j):
+    """How deep the trimmed route's body reaches into the strip ahead of j, and how far along."""
+    key = t.trims[j]
+    p, h = t.joints[j]
+    P = fpt(p)
+    a = math.radians(STEP * h)
+    td, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    w = float(BODY) / 2
+    depth, reach = 0.0, 0.0
+    for s in t.paths[key][0]:
+        for x, y, tx, ty in sample(s, 0.25):
+            for i in range(-66, 67):
+                o = w * i / 66
+                qx, qy = x - o * ty, y + o * tx
+                al = (qx - P[0]) * td[0] + (qy - P[1]) * td[1]
+                la = (qx - P[0]) * n[0] + (qy - P[1]) * n[1]
+                if 0 <= al <= TRIM_LEN and abs(la) < w:
+                    depth, reach = max(depth, w - abs(la)), max(reach, al)
+    return depth, reach
+
+
+def trim_neighbours(L):
+    """In a layout, for every trimmed joint: how far the attached piece's body strays out of the
+    strip on the trimmed route's side, within the strip's length (must be 0)."""
+    attached = {a: b[0] for a, b, _ in L.connections}
+    attached.update({b: a[0] for a, b, _ in L.connections})
+    out = []
+    w = float(BODY) / 2
+    for pid in L.order:
+        t = L.pieces[pid][0]
+        for j, key in t.trims.items():
+            if (pid, j) not in attached:
+                continue
+            p, h = L.joint(pid, j)
+            P = fpt(p)
+            a = math.radians(STEP * h)
+            td, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            # The side of the strip the trimmed route lies on.
+            route = [q for s in path_segments(L, pid, {key})[0] for q in sample(s, 2)]
+            side = 1 if sum((x - P[0]) * n[0] + (y - P[1]) * n[1] for x, y, _, _ in route) > 0 else -1
+            worst = -math.inf
+            for s in piece_world_segments(L, attached[(pid, j)]):
+                for x, y, tx, ty in sample(s, 0.5):
+                    for o in (-w, w):
+                        qx, qy = x - o * ty, y + o * tx
+                        al = (qx - P[0]) * td[0] + (qy - P[1]) * td[1]
+                        if 0 <= al <= TRIM_LEN:
+                            la = side * ((qx - P[0]) * n[0] + (qy - P[1]) * n[1])
+                            worst = max(worst, la - w)
+            out.append((pid, j, attached[(pid, j)], worst))
+    return out
+
+
+def piece_trim_strips(L, pid):
+    """World strip polygons of a placed piece's trims."""
+    t = L.pieces[pid][0]
+    out = []
+    for j in t.trims:
+        p, h = L.joint(pid, j)
+        out.append(strip_polygon(fpt(p), h))
+    return out
+
+
+def band_quads(segs, near=None, reach=150.0, step=3.0):
+    """A body BODY wide along the segments, as small convex quads; only within `reach` of `near`."""
+    quads = []
+    for s in segs:
+        pts = sample(s, step)
+        for (x0, y0, tx0, ty0), (x1, y1, tx1, ty1) in zip(pts, pts[1:]):
+            if near and min(math.dist((x0, y0), near), math.dist((x1, y1), near)) > reach:
+                continue
+            w = BODY / 2
+            quads.append([(x0 - w * ty0, y0 + w * tx0), (x1 - w * ty1, y1 + w * tx1),
+                          (x1 + w * ty1, y1 - w * tx1), (x0 + w * ty0, y0 - w * tx0)])
+    return quads
+
+
+def _seg_dist(p, a, b):
+    ax, ay = b[0] - a[0], b[1] - a[1]
+    L2 = ax * ax + ay * ay
+    t = 0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / L2))
+    return math.dist(p, (a[0] + t * ax, a[1] + t * ay))
+
+
+def quad_gap(P, R):
+    """Distance between two convex quads; negative (the overlap depth) if they overlap."""
+    d = overlap_depth(P, R)
+    if d > 1e-9:
+        return -d
+    best = math.inf
+    for A, B in ((P, R), (R, P)):
+        for p in A:
+            for i in range(4):
+                best = min(best, _seg_dist(p, B[i], B[(i + 1) % 4]))
+    return best
+
+
+def neighbour_gaps(L):
+    """In a layout: for every piece and every pair of its joints, the gap between the bodies of the
+    two pieces attached there (their whole paths, within 150 mm of the joint). Square ends."""
+    attached = {}
+    for a, b, _ in L.connections:
+        attached[a] = b[0]
+        attached[b] = a[0]
+    out = []
+    for pid in L.order:
+        t = L.pieces[pid][0]
+        js = [j for j in t.joints if (pid, j) in attached]
+        for i in range(len(js)):
+            for k in range(i + 1, len(js)):
+                n1, n2 = attached[(pid, js[i])], attached[(pid, js[k])]
+                if n1 == n2:
+                    continue
+                q1 = band_quads(piece_world_segments(L, n1), fpt(L.joint(pid, js[i])[0]))
+                q2 = band_quads(piece_world_segments(L, n2), fpt(L.joint(pid, js[k])[0]))
+                box = lambda q: (min(x for x, _ in q), min(y for _, y in q), max(x for x, _ in q), max(y for _, y in q))
+                g = math.inf
+                for a in q1:
+                    ba = box(a)
+                    for b in q2:
+                        bb = box(b)
+                        if bb[0] - ba[2] > g or ba[0] - bb[2] > g or bb[1] - ba[3] > g or ba[1] - bb[3] > g:
+                            continue
+                        g = min(g, quad_gap(a, b))
+                out.append((g, pid, js[i], n1, js[k], n2))
+    return sorted(out)
+
+
+def outer_loop_spacing(L, centre, pids):
+    """Smallest distance from the inner loop's R1 circle to these pieces' paths, minus nothing."""
+    best = (math.inf, None)
+    for pid in pids:
+        for s in piece_world_segments(L, pid):
+            for x, y, _, _ in sample(s, 1.0):
+                d = math.dist((x, y), centre) - float(R1)
+                best = min(best, (d, (x, y)))
+    return best
 
 
 # ---------------------------------------------------------------------------------------------
@@ -654,7 +788,7 @@ def piece_world_segments(L, pid):
 
 
 def transform_seg(s, pos, k):
-    a = math.radians(7.5 * k)
+    a = math.radians(STEP * k)
     ca, sa = math.cos(a), math.sin(a)
 
     def tp(p):
@@ -670,7 +804,7 @@ def stub_segment(L, pid):
     t, pos, k = L.pieces[pid]
     (p, h) = t.joints["A"]
     wp = fpt(pos)
-    a = math.radians(7.5 * (k + HALF_TURN))
+    a = math.radians(STEP * (k + HALF_TURN))
     return ("L", wp, (wp[0] + t.stub * math.cos(a), wp[1] + t.stub * math.sin(a)))
 
 
@@ -706,6 +840,16 @@ class Svg:
     def raw(self, s):
         self.body.append(s)
 
+    def clip_out(self, polys):
+        """A clip path that hides the given polygons (world coordinates); returns its id."""
+        Svg._clips = getattr(Svg, "_clips", 0) + 1
+        cid = f"trim{Svg._clips}"
+        d = f"M-100000,-100000 H100000 V100000 H-100000 Z "
+        for poly in polys:
+            d += "M" + " L".join(f"{x:.2f},{y:.2f}" for x, y in (self.P(q) for q in poly)) + " Z "
+        self.body.append(f'<clipPath id="{cid}"><path d="{d}" clip-rule="evenodd"/></clipPath>')
+        return cid
+
     def save(self, path):
         with open(path, "w") as f:
             f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w:.0f}" height="{self.h:.0f}" '
@@ -715,25 +859,31 @@ class Svg:
             f.write("\n</svg>\n")
 
 
-def draw_track(canvas, segs, sleepers=True):
-    """Ballast, sleepers and rails along each segment."""
+LAYERS = ("ballast", "sleepers", "rails")
+
+
+def draw_track(canvas, segs, sleepers=True, scale=1.0, layers=LAYERS):
+    """Ballast, sleepers and rails along each segment. Segments drawn at a scale other than 1:1
+    pass it, so the widths scale with them. A layout draws one layer of every piece at a time, so
+    no piece's ballast covers another's rails."""
     pts_all = [sample(s) for s in segs]
-    for pts in pts_all:
-        canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, 32, 'stroke-linecap="butt"')
-    if sleepers:
+    if "ballast" in layers:
+        for pts in pts_all:
+            canvas.poly([(x, y) for x, y, _, _ in pts], BALLAST, BODY * scale, 'stroke-linecap="butt"')
+    if sleepers and "sleepers" in layers:
         for s in segs:
             L = seg_length(s)
-            for x, y, tx, ty in sample(s, step=L / max(1, round(L / 15))):
-                nx, ny = -ty, tx
-                canvas.line((x - 13 * nx, y - 13 * ny), (x + 13 * nx, y + 13 * ny), SLEEPER, 3)
-    for pts in pts_all:
+            for x, y, tx, ty in sample(s, step=L / max(1, round(L / (15 * scale)))):
+                nx, ny = -ty * 13 * scale, tx * 13 * scale
+                canvas.line((x - nx, y - ny), (x + nx, y + ny), SLEEPER, 3 * scale)
+    for pts in pts_all if "rails" in layers else []:
         for side in (-1, 1):
-            g = side * GAUGE / 2
-            canvas.poly([(x - g * ty, y + g * tx) for x, y, tx, ty in pts], RAIL, 1.6)
+            g = side * GAUGE / 2 * scale
+            canvas.poly([(x - g * ty, y + g * tx) for x, y, tx, ty in pts], RAIL, 1.6 * scale)
 
 
 def joint_marker(canvas, p, h, name, colour="#c0392b", label=True):
-    a = math.radians(7.5 * h)
+    a = math.radians(STEP * h)
     d = (math.cos(a), math.sin(a))
     n = (-d[1], d[0])
     canvas.line((p[0] - 18 * n[0], p[1] - 18 * n[1]), (p[0] + 18 * n[0], p[1] + 18 * n[1]), colour, 2.2)
@@ -788,9 +938,8 @@ def render_pieces(path_svg, path_png):
         scaled = [scale_seg(s, cx, cy, sc) for s in segs]
         if t.stub:
             scaled.append(("L", P((0, 0)), P((-t.stub, 0))))
-        draw_track(sv, scaled)
-        for s in scaled:
-            png.track(s)
+        strips = [[P(q) for q in strip_polygon(fpt(t.joints[j][0]), t.joints[j][1])] for j in t.trims]
+        draw_piece(sv, png, scaled, strips, scale=sc)
         if t.stub:
             a, b = P((-t.stub + 4, -14)), P((-t.stub + 4, 14))
             sv.line(a, b, "#b03a2e", 6)
@@ -804,7 +953,7 @@ def render_pieces(path_svg, path_png):
             ty -= 18
             sv.text((ox + 24, ty), f"{n}:  x = {fmt_q(p[0])}", 11.5, "#222")
             ty -= 15
-            sv.text((ox + 44, ty), f"y = {fmt_q(p[1])} ;  heading {7.5 * h:g}°", 11.5, "#222")
+            sv.text((ox + 44, ty), f"y = {fmt_q(p[1])} ;  heading {STEP * h:g}°", 11.5, "#222")
         radii = [r for _, r in t.paths.values() if r != math.inf]
         if radii:
             ty -= 20
@@ -819,6 +968,27 @@ def scale_seg(s, cx, cy, sc):
         return ("L", (cx + s[1][0] * sc, cy + s[1][1] * sc), (cx + s[2][0] * sc, cy + s[2][1] * sc))
     _, c, r, a0, sw = s
     return ("A", (cx + c[0] * sc, cy + c[1] * sc), r * sc, a0, sw)
+
+
+def draw_piece(sv, png, segs, strips, scale=1.0, layers=LAYERS):
+    """Draw one piece's track; a trimmed piece is clipped by the strips ahead of its trimmed joints."""
+    if strips:
+        sv.raw(f'<g clip-path="url(#{sv.clip_out(strips)})">')
+    draw_track(sv, segs, scale=scale, layers=layers)
+    if strips:
+        sv.raw("</g>")
+    if png is not None:
+        mask = (lambda q: any(in_convex(s, q) for s in strips)) if strips else None
+        for s in segs:
+            png.track(s, scale=scale, mask=mask, layers=layers)
+
+
+def draw_layout_track(sv, png, L, segs_by_piece=None):
+    """Every piece of a layout, one layer at a time."""
+    for layer in LAYERS:
+        for pid in L.order:
+            segs = segs_by_piece[pid] if segs_by_piece else piece_world_segments(L, pid)
+            draw_piece(sv, png, segs, piece_trim_strips(L, pid), layers=(layer,))
 
 
 def render_layout(L, path_svg, path_png, title, labels=True, extra=None):
@@ -836,23 +1006,20 @@ def render_layout(L, path_svg, path_png, title, labels=True, extra=None):
     sv = Svg(bx0, by0 - 160, bx1, by1 + 60)
     png = Raster(bx1 - bx0, by1 - by0, 0.4, origin=(bx0, by0))
     sv.text((bx0, by1 + 30), title, 26, "#111", "start", 'font-weight="bold"')
-    for pid in L.order:
-        draw_track(sv, segs_by_piece[pid])
-        for s in segs_by_piece[pid]:
-            png.track(s)
+    draw_layout_track(sv, png, L, segs_by_piece)
     # Piece boundaries (tick across every joint) and type labels.
     for pid in L.order:
         t, pos, k = L.pieces[pid]
         for j in t.joints:
             p, h = L.joint(pid, j)
             fp = fpt(p)
-            a = math.radians(7.5 * h)
+            a = math.radians(STEP * h)
             n = (-math.sin(a), math.cos(a))
             sv.line((fp[0] - 17 * n[0], fp[1] - 17 * n[1]), (fp[0] + 17 * n[0], fp[1] + 17 * n[1]), "#fff", 2.2)
         if t.stub:
             seg = stub_segment(L, pid)
             e = seg[2]
-            a = math.radians(7.5 * (k + HALF_TURN))
+            a = math.radians(STEP * (k + HALF_TURN))
             n = (-math.sin(a), math.cos(a))
             sv.line((e[0] - 15 * n[0], e[1] - 15 * n[1]), (e[0] + 15 * n[0], e[1] + 15 * n[1]), "#b03a2e", 6)
         if labels:
@@ -892,47 +1059,81 @@ def render_layout(L, path_svg, path_png, title, labels=True, extra=None):
     return ok, report
 
 
-def render_limit(path_svg):
-    """Why a curved switch can't put C on the concentric R2 circle within less than 90°."""
-    r1, d = float(R1), float(D)
-    r2 = r1 + d
-    sv = Svg(-80, -260, 900, r1 + 140, margin=30)
-    sv.text((-60, r1 + 110), "Getting from the R1 circle onto the R2 circle (same centre O), "
-            "starting along the track at A", 18, "#111", "start", 'font-weight="bold"')
-    for r, name in ((r1, "R1 = 356.5 (inner track)"), (r2, "R2 = R1 + D ≈ 423.5 (where C must land)")):
-        pts = [(r * math.sin(a / 100), r1 - r * math.cos(a / 100)) for a in range(0, 158)]
-        sv.poly(pts, "#2e86c1", 1.4, 'stroke-dasharray="7 5"')
-        sv.text((r * math.sin(1.62) + 8, r1 - r * math.cos(1.62)), name, 12, "#2e86c1")
-    sv.circle((0, r1), 4, "#2e86c1")
-    sv.text((10, r1 - 4), "O", 14, "#2e86c1")
-    colours = {2: "#7d3c98", 4: "#d35400", 6: "#1e8449"}
-    y = -40
-    for k in (2, 4, 6):
-        phi = math.radians(15 * k)
-        cpt = (r2 * math.sin(phi), r1 - r2 * math.cos(phi))
-        rho = (r1 - r2 * math.cos(phi)) / (1 - math.cos(phi))
-        lead = cpt[0] - rho * math.sin(phi)
-        col = colours[k]
-        if rho > 0:
-            arc, _ = arc_from((lead, 0), 0, rho, phi)
-            pts = [(0, 0), (lead, 0)] + [(x, yy) for x, yy, _, _ in sample(arc, 2)]
-            sv.poly(pts, col, 4)
-        sv.circle(cpt, 6, col)
-        sv.text((cpt[0] + 10, cpt[1] - 14), f"C at {15 * k}°", 13, col, "start", 'font-weight="bold"')
-        if rho > 0:
-            msg = (f"C at {15 * k}°: straight {lead:.0f} mm, then a curve of radius {rho:.0f} mm"
-                   + ("  — tighter than R1" if rho < r1 - 0.01 else "  — exactly R1: the gentlest that works"))
-        else:
-            msg = f"C at {15 * k}°: C lies *behind* the start line (y < 0); the route would have to bend right first"
-        sv.text((-60, y), msg, 14, col)
-        y -= 24
-    sv.circle((0, 0), 5, "#111")
-    sv.text((-30, 14), "A", 15, "#111", "start", 'font-weight="bold"')
-    sv.text((-60, y - 6), "To end up D further out, a route has to curve less than the inner "
-            "track for a while, then curve more to catch up. The gentlest possible", 13, "#333")
-    sv.text((-60, y - 24), "route is a straight followed by one arc, and that arc has radius "
-            "R1 − D·cos φ / (1 − cos φ), which only reaches R1 at φ = 90°.", 13, "#333")
-    sv.save(path_svg)
+def band_outline(seg_list):
+    """Closed outlines of a body BODY wide along each path (square ends), one per path."""
+    out = []
+    for segs in seg_list:
+        pts = [p for s in segs for p in sample(s, 1.0)]
+        w = BODY / 2
+        left = [(x - w * ty, y + w * tx) for x, y, tx, ty in pts]
+        right = [(x + w * ty, y - w * tx) for x, y, tx, ty in pts]
+        out.append(left + right[::-1] + left[:1])
+    return out
+
+
+def closest_points(A, B):
+    """The closest pair of points between two sets of outline polylines (dense samples)."""
+    def dense(polys):
+        res = []
+        for poly in polys:
+            for p, q in zip(poly, poly[1:]):
+                n = max(1, int(math.dist(p, q) / 0.25))
+                res += [(p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n) for i in range(n)]
+        return res
+    a, b = dense(A), dense(B)
+    best = (math.inf, None, None)
+    for p in a:
+        for q in b:
+            d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2
+            if d < best[0]:
+                best = (d, p, q)
+    return math.sqrt(best[0]), best[1], best[2]
+
+
+def path_segments(L, pid, keys=None):
+    t, pos, k = L.pieces[pid]
+    return [[transform_seg(s, fpt(pos), k) for s in segs]
+            for key, (segs, _) in t.paths.items() if keys is None or key in keys]
+
+
+def trim_inset(L, switch, region, target, scale):
+    """Draw a magnified detail of `switch`'s B end into the layout drawing: the strip ahead of B
+    (dashed), where the switch's C route body is trimmed so the piece attached at B fits."""
+    t = L.pieces[switch][0]
+    (x0, y0), (x1, y1) = region
+    depth, reach = trim_extent(t, "B")
+
+    def draw(sv, png):
+        sub = Svg(sv.minx, sv.maxy - (sv.h - 2 * sv.m), sv.minx + sv.w - 2 * sv.m, sv.maxy, sv.m)
+        draw_layout_track(sub, None, L)
+        p, h = L.joint(switch, "B")
+        strip = strip_polygon(fpt(p), h)
+        sub.poly(strip + strip[:1], "#c0392b", 0.8, 'stroke-dasharray="3 2"')
+        for j in ("B", "C"):
+            p, h = L.joint(switch, j)
+            f0, f1 = face_segment(fpt(p), h)
+            sub.line(f0, f1, "#fff", 1.4)
+        sx, sy = sv.P((x0, y1))
+        tx, ty = sv.P(target)
+        ex, ey = sv.P((x1, y0))
+        w, hh = (ex - sx) * scale, (ey - sy) * scale
+        sv.raw(f'<clipPath id="inset"><rect x="{tx:.1f}" y="{ty:.1f}" width="{w:.1f}" height="{hh:.1f}"/></clipPath>')
+        sv.raw(f'<g clip-path="url(#inset)"><rect x="{tx:.1f}" y="{ty:.1f}" width="{w:.1f}" height="{hh:.1f}" fill="#f4f1ea"/>'
+               f'<g transform="translate({tx - scale * sx:.2f},{ty - scale * sy:.2f}) scale({scale})">'
+               + "\n".join(sub.body) + "</g></g>")
+        sv.raw(f'<rect x="{tx:.1f}" y="{ty:.1f}" width="{w:.1f}" height="{hh:.1f}" fill="none" stroke="#555" stroke-width="1.5"/>')
+        sv.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], "#555", 1.5, 'stroke-dasharray="6 4"')
+        lx, ly = sv.P((x1, y1))
+        sv.raw(f'<line x1="{lx:.1f}" y1="{ly:.1f}" x2="{tx:.1f}" y2="{ty + hh:.1f}" stroke="#555" stroke-width="1" stroke-dasharray="3 3"/>')
+        notes = [f"Detail ×{scale:g} of the west inner curved switch ({t.id}) at its B end. Its two routes are the same R1 circle moved D, "
+                 "so their bodies only part about 34° round.",
+                 f"So the C route's body is trimmed where it enters the strip ahead of B (red, dashed; {float(BODY):g} mm wide): "
+                 f"at most {depth:.1f} mm deep, and gone {reach:.0f} mm past B.",
+                 "Any plain piece attached at B, a straight or a curve bending away from C, fits in that strip. "
+                 "Every other end of every piece is clear without a trim."]
+        for i, s in enumerate(notes):
+            sv.raw(f'<text x="{tx:.1f}" y="{ty - 54 + 17 * i:.1f}" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#222">{s}</text>')
+    return draw
 
 
 # A tiny raster preview writer (no text), so the drawings can be checked without an SVG renderer.
@@ -948,21 +1149,23 @@ class Raster:
     def px(self, p):
         return ((p[0] - self.ox) * self.s, (self.h_mm - (p[1] - self.oy)) * self.s)
 
-    def disk(self, cx, cy, r, col):
+    def disk(self, cx, cy, r, col, mask=None):
         for y in range(int(cy - r), int(cy + r) + 1):
             for x in range(int(cx - r), int(cx + r) + 1):
                 if 0 <= x < self.W and 0 <= y < self.H and (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                    if mask and mask((x / self.s + self.ox, self.h_mm - y / self.s + self.oy)):
+                        continue
                     i = 3 * (y * self.W + x)
                     self.buf[i:i + 3] = bytes(col)
 
-    def track(self, seg):
+    def track(self, seg, scale=1.0, mask=None, layers=LAYERS):
         pts = sample(seg, 1.5 / self.s)
-        for x, y, _, _ in pts:
+        for x, y, _, _ in pts if "ballast" in layers else []:
             X, Y = self.px((x, y))
-            self.disk(X, Y, 15 * self.s, (207, 200, 187))
-        for x, y, tx, ty in pts:
+            self.disk(X, Y, float(BODY) / 2 * scale * self.s, (207, 200, 187), mask)
+        for x, y, tx, ty in pts if "rails" in layers else []:
             for side in (-1, 1):
-                g = side * GAUGE / 2
+                g = side * GAUGE / 2 * scale
                 X, Y = self.px((x - g * ty, y + g * tx))
                 self.disk(X, Y, max(0.6, 0.9 * self.s), (59, 59, 59))
 
@@ -998,7 +1201,28 @@ def main():
                        for (a, b), (_, r) in t.paths.items())
         print(f"  {t.id:6} {rs}")
 
-    ok = True
+    ok, bad = clearance_check()
+    print(f"\nBody width {float(BODY):g} mm. Neighbours at two joints of one piece (body-long boxes): "
+          f"{'all clear' if ok else 'OVERLAPS'}")
+    for tid, a, b, d in bad:
+        print(f"  {tid}: neighbours at {a} and {b} overlap by {d:.2f} mm")
+    good, rows = end_face_check()
+    ok &= good
+    print(f"End faces clear of the piece's other routes' bodies: {'yes' if good else 'NO'}; "
+          "tightest per piece type:")
+    seen = {}
+    for tid, j, key, c, trimmed in rows:
+        if trimmed:
+            continue
+        if tid not in seen or c < seen[tid][2]:
+            seen[tid] = (j, key, c)
+    for tid, (j, key, c) in seen.items():
+        print(f"  {tid:6} end {j} vs route {key[0]}→{key[1]}: {c:+.2f} mm")
+    for tid, j, key, c, trimmed in rows:
+        if trimmed:
+            depth, reach = trim_extent(CATALOG[tid], j)
+            print(f"  {tid:6} end {j} vs route {key[0]}→{key[1]}: {c:+.2f} mm, trimmed: the route's body "
+                  f"enters the strip ahead of {j} by up to {depth:.2f} mm, until {reach:.1f} mm past {j}")
     L = default_layout()
     good, report = L.check()
     ok &= good
@@ -1007,14 +1231,45 @@ def main():
         print(f"  {a[0]}.{a[1]} <-> {b[0]}.{b[1]}: exact={exact} gap={gap:.3g} mm at "
               f"({float(p[0]):.3f}, {float(p[1]):.3f})")
     print("  open joints:", L.open_joints())
-    print("  global denominator of all joint coefficients:", L.denominator())
+    d = L.denominator()
+    ok &= GLOBAL_DENOMINATOR % d == 0
+    print(f"  global denominator of all joint coefficients: {d} (divides {GLOBAL_DENOMINATOR}: "
+          f"{GLOBAL_DENOMINATOR % d == 0})")
+    d = catalog_denominator()
+    ok &= d == GLOBAL_DENOMINATOR
+    print(f"  every catalog joint at all {N} headings: denominator {d}, so any layout anchored on the "
+          f"1/{GLOBAL_DENOMINATOR} mm grid stays on it: {d == GLOBAL_DENOMINATOR}")
 
     render_pieces(os.path.join(OUT, "pieces.svg"), os.path.join(OUT, "pieces.png"))
+    gaps = neighbour_gaps(L)
+    print("\nBody gaps between the pieces attached at two joints of one piece, tightest per piece type:")
+    seen = set()
+    for g, pid, j1, n1, j2, n2 in gaps:
+        tid = L.pieces[pid][0].id
+        if tid not in seen:
+            seen.add(tid)
+            print(f"  {tid:6} {j1}/{j2}: {g:6.2f} mm  ({pid})")
+    ok &= gaps[0][0] > 0
+    tn = trim_neighbours(L)
+    print("Pieces attached at trimmed joints stay inside the strip on the trimmed side: "
+          + ", ".join(f"{pid}.{j} ({L.pieces[n][0].id}): {w:+.2f}" for pid, j, n, w in tn))
+    ok &= all(w <= 1e-6 for *_, w in tn)
+    # The outer loop leaves the concentric R2 circle between 30° and 90° in each end; it must stay
+    # a body width clear of the inner loop. Its tightest point is the outer switch's root.
+    d_min = math.inf
+    for pid, keys in (("cs-west-outer", {("A", "C")}), ("r1-west-outer", None)):
+        for segs in path_segments(L, pid, keys):
+            for s in segs:
+                for x, y, _, _ in sample(s, 1.0):
+                    d_min = min(d_min, math.dist((x, y), (0.0, float(R1))) - float(R1))
+    print(f"\nOuter loop's west end, 30°–90°: at least {d_min:.2f} mm outside R1, "
+          f"where the concentric R2 is {float(D):.2f} (the east end is its mirror image)")
+    ok &= d_min > BODY
+    inset = trim_inset(L, "cs-west-inner", ((-300, -10), (-80, 130)), (180, 610), 3.2)
     render_layout(L, os.path.join(OUT, "layout.svg"), os.path.join(OUT, "layout.png"),
-                  "Proposed default layout on the exact 7.5° track system")
+                  "Proposed default layout on the exact track system", extra=inset)
 
-    render_limit(os.path.join(OUT, "limit.svg"))
-    print(f"\nWrote {OUT}/pieces.svg, layout.svg, limit.svg (+ .png previews of the first two)")
+    print(f"\nWrote {OUT}/pieces.svg, layout.svg (+ .png previews)")
     return 0 if ok else 1
 
 
