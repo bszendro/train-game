@@ -5,9 +5,11 @@
 #include <cmath>
 #include <limits>
 
+#include "tolerance.hpp"
 #include "train/exact_number.hpp"
 
 using namespace train;
+using train::testing::kTolerance;
 using Catch::Matchers::WithinAbs;
 
 namespace {
@@ -59,9 +61,9 @@ TEST_CASE("equality compares coefficients") {
 }
 
 TEST_CASE("conversion to double") {
-    REQUIRE_THAT(E(0, 0, 8).toDouble(), WithinAbs(std::sqrt(3.0), 1e-12));
+    REQUIRE_THAT(E(0, 0, 8).toDouble(), WithinAbs(std::sqrt(3.0), kTolerance));
     REQUIRE_THAT((ExactNumber::fromMm(500) - ExactNumber::fromMm(250) * kSqrt3).toDouble(),
-                 WithinAbs(500 - 250 * std::sqrt(3.0), 1e-9));
+                 WithinAbs(500 - 250 * std::sqrt(3.0), kTolerance));
 }
 
 TEST_CASE("division multiplies by the conjugates, so a quotient on the grid is exact") {

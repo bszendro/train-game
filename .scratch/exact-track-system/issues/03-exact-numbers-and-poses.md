@@ -12,7 +12,7 @@
 - [x] Conversion to `double` for drawing and movement
 - [x] cos and sin of every multiple of 15° as exact constants, checked against each other (cos² + sin² = 1, cos 90° = 0, cos 60° = 1/2)
 - [x] Exact rotation of a vector by k·15°, and an exact joint pose type: position plus heading index, with "attach joint j of a piece to a placed joint" producing the piece's exact rotation and position, as `Layout.attach` does in the prototype
-- [x] A test that every catalogue joint (from 04, or the spec's table until then), turned to each of the 24 headings, stays on the 1/8 grid, like `catalog_denominator()` in the prototype
+- [x] A test that every catalog joint (from 04, or the spec's table until then), turned to each of the 24 headings, stays on the 1/8 grid, like `catalog_denominator()` in the prototype
 - [x] Tests cover the prototype's known values: D = 500 − 250√3, R2 = 1713/2 − 250√3, and the R1-30 joint (713/4, 713/2 − (713/4)√3)
 
 ## Answer

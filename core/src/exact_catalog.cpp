@@ -40,7 +40,7 @@ Segment arcFrom(Vec2 p, double th, double r, double sweep, Vec2& end) {
 
 // The path between two joints, fitted in floating point (the joints are exact, the path is only
 // how a piece looks and the train runs): a line, an arc then a line, or a line then an arc. The
-// prototype's biarc fallback is not needed by any piece in this catalogue.
+// prototype's biarc fallback is not needed by any piece in this catalog.
 Path fitPath(const Joint& from, const Joint& to) {
     const double th0 = from.angle + kPi, th1 = to.angle;
     const Vec2 p0 = from.pos, p1 = to.pos;
@@ -50,7 +50,7 @@ Path fitPath(const Joint& from, const Joint& to) {
     const double y = -dx * std::sin(th0) + dy * std::cos(th0);
     if (std::abs(phi) < 1e-12) {
         if (std::abs(y) < 1e-9) return Path::line(p0, p1);
-        throw std::logic_error("exact catalogue: no path fits between the joints");
+        throw std::logic_error("exact catalog: no path fits between the joints");
     }
     const double n = phi > 0 ? 1 : -1, a = std::abs(phi);
     // An arc of radius R through phi and a straight of t: R sin a + t cos phi = x (arc first),
@@ -77,7 +77,7 @@ Path fitPath(const Joint& from, const Joint& to) {
         }
         return path;
     }
-    throw std::logic_error("exact catalogue: no path fits between the joints");
+    throw std::logic_error("exact catalog: no path fits between the joints");
 }
 
 PieceType build(const std::string& id, std::initializer_list<std::pair<int, int>> routes,

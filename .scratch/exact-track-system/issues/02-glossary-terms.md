@@ -6,7 +6,7 @@
 
 **Status:** resolved
 
-- [x] *Track system*: a catalogue of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one
+- [x] *Track system*: a catalog of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one
 - [x] *Anchor piece*: the one placed piece in an exact-system layout that has an absolute pose; every other piece is placed by attaching one of its joints to a placed joint
 - [x] *Trim*: the part of a piece's body cut away in the strip ahead of one of its joints, where the piece attached there goes (the curved switches' B end; see [End faces](../spec.md#design-constants))
 - [x] *Body*: a piece's ballast bed, 32.8 mm wide in the exact system, ending square at each joint

@@ -99,7 +99,7 @@ inline Catalog testCatalog() {
     return c;
 }
 
-// The exact system's test pieces, as joint tables (the exact placer's input) and as a catalogue of
+// The exact system's test pieces, as joint tables (the exact placer's input) and as a catalog of
 // the same joints in double. Round numbers, written by hand:
 //   XS  a straight of 250 mm
 //   XC  a curve of radius 400 turning left through 30 degrees (twelve close a ring)

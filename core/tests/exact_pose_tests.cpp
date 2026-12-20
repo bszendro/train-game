@@ -4,6 +4,7 @@
 #include <numbers>
 #include <vector>
 
+#include "test_catalog.hpp"
 #include "tolerance.hpp"
 #include "train/exact_pose.hpp"
 
@@ -16,39 +17,12 @@ ExactNumber E(std::int64_t a, std::int64_t b = 0, std::int64_t c = 0, std::int64
 }
 ExactNumber mm(std::int64_t v) { return ExactNumber::fromMm(v); }
 const ExactNumber kOne = mm(1);
-
-// The spec's table (spec.md, Piece types): joint positions in eighths, heading out. Local frame, A at the origin.
-struct Joint {
-    const char* name;
-    ExactPose pose;
-};
-ExactPose J(ExactNumber x, ExactNumber y, int h) { return ExactPose({x, y}, h); }
-
-const ExactNumber kH = E(2000, 0, -1000);  // h = 250 - 125 sqrt3
-const ExactNumber kR1Y30 = E(2852, 0, -1426);
-
-std::vector<ExactPose> specJoints() {
-    ExactNumber r1x = E(1426);  // 713/4
-    return {
-        J(mm(0), mm(0), 12), J(mm(250), mm(0), 0),                                  // G250
-        J(r1x, kR1Y30, 2),                                                          // R1-30
-        J(E(0, -713, 0, 713), E(2852, -713, 0, -713), 1),                           // R1-15
-        J(E(3426, 0, -1000), E(9852, 0, -5426), 2),                                 // R2-30
-        J(E(0, -3213, 0, 2213), E(6852, -213, -2000, -1213), 1),                    // R2-15
-        J(mm(250), kH, 1), J(mm(250), -kH, -1),                                     // counter curves, switches
-        J(mm(0), -kH, 13), J(mm(250), kH, 1),                                       // DKW15 C, D
-        J(E(1426 + 4000, 0, -2000), kR1Y30, 2),                                     // BW30L C: B + (D, 0)
-        J(E(1426 + 4000, 0, -2000), -kR1Y30, -2),                                   // BW30R C
-        J(r1x, -kR1Y30, -2),                                                        // BW30R B
-    };
-}
 }  // namespace
 
 TEST_CASE("cos and sin of every multiple of 15 degrees are exact constants close to the real values") {
     for (int k = -30; k <= 30; ++k) {
         double a = k * std::numbers::pi / 12;
-        REQUIRE(std::abs(exactCos(k).toDouble() - std::cos(a)) < kTolerance);
-        REQUIRE(std::abs(exactSin(k).toDouble() - std::sin(a)) < kTolerance);
+        requireNear({exactCos(k).toDouble(), exactSin(k).toDouble()}, {std::cos(a), std::sin(a)});
     }
 }
 
@@ -104,37 +78,12 @@ TEST_CASE("attaching a joint to a placed joint gives the piece's exact rotation 
     REQUIRE(placedJoint(q, a).position == (ExactVec{mm(1250), mm(0)}));
 }
 
-TEST_CASE("the prototype's known values come out exactly") {
-    // D = 500 - 250 sqrt3 = 2h; R2 = R1 + D = 1713/2 - 250 sqrt3
-    ExactNumber h = mm(125) * (mm(2) - E(0, 0, 8));
-    REQUIRE(h == E(2000, 0, -1000));
-    ExactNumber D = h * mm(2);
-    REQUIRE(D == E(4000, 0, -2000));
-    REQUIRE(E(2852) + D == E(6852, 0, -2000));
-    // R1-30 B, from the spec: (713/4, 713/2 - (713/4) sqrt3): rotating R1 (0, R1)... check by
-    // r sin 30, r - r cos 30.
-    ExactNumber r1 = E(2852);
-    REQUIRE(r1 * exactSin(2) == E(1426));
-    REQUIRE(r1 - r1 * exactCos(2) == E(2852, 0, -1426));
-}
-
-TEST_CASE("every spec joint, turned to each of the 24 headings, stays on the 1/8 grid") {
-    // The exact types hold only 1/8 coefficients, so an off-grid result would throw.
-    for (const ExactPose& j : specJoints())
-        for (int k = 0; k < kHeadings; ++k) {
-            ExactVec r;
-            REQUIRE_NOTHROW(r = rotate(k, j.position));
-            // And turning back gives the joint again, exactly.
-            REQUIRE(rotate(-k, r) == j.position);
-        }
-}
-
 TEST_CASE("a placed joint is the anchor plus the rotated local vector, whatever the rotation") {
-    ExactPose c({E(1426 + 4000, 0, -2000), kR1Y30}, 2);
+    const ExactPose c = testExactJoints().at("XC")[1];  // the 30-degree test curve's B
     for (int k = 0; k < kHeadings; ++k) {
         ExactPlacement pl{ExactVec{mm(10), mm(-20)}, k};
         ExactPose w = placedJoint(pl, c);
-        REQUIRE(w.heading == (2 + k) % kHeadings);
+        REQUIRE(w.heading == (c.heading + k) % kHeadings);
         REQUIRE(w.position == (ExactVec{mm(10), mm(-20)} + rotate(k, c.position)));
     }
 }

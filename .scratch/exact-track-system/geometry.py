@@ -164,7 +164,7 @@ assert Q(SLIP // 2) * SIN[1] == HALF * COS[1]
 
 # ---------------------------------------------------------------------------------------------
 # Floating-point path fitting. Only joints are exact; a path is whatever simple curve fits
-# between its two joints: a line, an arc, an arc then a line, or two arcs (a biarc).
+# between its two joints: a line, an arc, an arc then a line, or a line then an arc.
 
 def norm_angle(a):
     while a <= -math.pi:
@@ -188,27 +188,6 @@ def arc_from(p, th, r, sweep):
     a0 = th - n * math.pi / 2
     end = (c[0] + r * math.cos(a0 + sweep), c[1] + r * math.sin(a0 + sweep))
     return seg_arc(c, r, a0, sweep), end
-
-
-def arc_through(p, t, q):
-    """The arc leaving p with unit tangent t and passing through q."""
-    n = (-t[1], t[0])
-    v = (q[0] - p[0], q[1] - p[1])
-    vn = v[0] * n[0] + v[1] * n[1]
-    if abs(vn) < 1e-12:
-        return seg_line(p, q), math.inf
-    rs = (v[0] ** 2 + v[1] ** 2) / (2 * vn)
-    c = (p[0] + rs * n[0], p[1] + rs * n[1])
-    a0 = math.atan2(p[1] - c[1], p[0] - c[0])
-    a1 = math.atan2(q[1] - c[1], q[0] - c[0])
-    sw = a1 - a0
-    if rs > 0:
-        while sw <= 0:
-            sw += 2 * math.pi
-    else:
-        while sw >= 0:
-            sw -= 2 * math.pi
-    return seg_arc(c, abs(rs), a0, sw), abs(rs)
 
 
 def fit(p0, th0, p1, th1):
@@ -245,29 +224,7 @@ def fit(p0, th0, p1, th1):
                     arc, _ = arc_from(s, th0, r, phi)
                     segs = ([seg_line(p0, s)] if t > 1e-9 else []) + [arc]
                 return segs, r
-    # Biarc with equal tangent lengths.
-    t0 = (math.cos(th0), math.sin(th0))
-    t1 = (math.cos(th1), math.sin(th1))
-    v = (dx, dy)
-    vt = v[0] * (t0[0] + t1[0]) + v[1] * (t0[1] + t1[1])
-    tt = t0[0] * t1[0] + t0[1] * t1[1]
-    vv = dx * dx + dy * dy
-    if abs(1 - tt) < 1e-12:
-        dd = vv / (4 * (v[0] * t1[0] + v[1] * t1[1]))
-    else:
-        dd = (-vt + math.sqrt(vt * vt + 2 * (1 - tt) * vv)) / (2 * (1 - tt))
-    pm = ((p0[0] + dd * t0[0] + p1[0] - dd * t1[0]) / 2, (p0[1] + dd * t0[1] + p1[1] - dd * t1[1]) / 2)
-    s1, r1 = arc_through(p0, t0, pm)
-    s2r, r2 = arc_through(p1, (-t1[0], -t1[1]), pm)
-    s2 = reverse_seg(s2r)
-    return [s1, s2], min(r1, r2)
-
-
-def reverse_seg(s):
-    if s[0] == "L":
-        return ("L", s[2], s[1])
-    _, c, r, a0, sw = s
-    return ("A", c, r, a0 + sw, -sw)
+    raise ValueError(f"no path fits between {p0} @ {th0} and {p1} @ {th1}")
 
 
 def sample(seg, step=2.0):
@@ -483,7 +440,7 @@ GLOBAL_DENOMINATOR = 8
 
 
 def catalog_denominator():
-    """LCM of the denominators of every catalogue joint, turned to each of the N headings.
+    """LCM of the denominators of every catalog joint, turned to each of the N headings.
 
     A placed joint is the anchor plus a sum of such vectors, so this bounds every layout's denominator.
     """
@@ -1280,7 +1237,7 @@ def main():
           f"{GLOBAL_DENOMINATOR % d == 0})")
     d = catalog_denominator()
     ok &= d == GLOBAL_DENOMINATOR
-    print(f"  every catalogue joint at all {N} headings: denominator {d}, so any layout anchored on the "
+    print(f"  every catalog joint at all {N} headings: denominator {d}, so any layout anchored on the "
           f"1/{GLOBAL_DENOMINATOR} mm grid stays on it: {d == GLOBAL_DENOMINATOR}")
 
     render_pieces(os.path.join(OUT, "pieces.svg"), os.path.join(OUT, "pieces.png"))

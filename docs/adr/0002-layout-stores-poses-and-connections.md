@@ -1,6 +1,6 @@
 # Layout stores both piece poses and joint connections, without gap checks
 
-Each placed piece stores its own absolute position and angle (for rendering) **and** explicit connections from its joints to other pieces' joints (for movement), rather than deriving poses by chaining from an anchor piece. Real track doesn't fit perfectly (the catalogue's own outer loop misses by ~13 mm), and a future editor will fill gaps with custom pieces; until then a bogie simply jumps from one connected joint to the next, however far apart they are.
+Each placed piece stores its own absolute position and angle (for rendering) **and** explicit connections from its joints to other pieces' joints (for movement), rather than deriving poses by chaining from an anchor piece. Real track doesn't fit perfectly (the catalog's own outer loop misses by ~13 mm), and a future editor will fill gaps with custom pieces; until then a bogie simply jumps from one connected joint to the next, however far apart they are.
 
 ## Consequences
 

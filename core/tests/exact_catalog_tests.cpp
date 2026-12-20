@@ -1,7 +1,6 @@
-// The exact system's catalogue: its joints, paths, states, bodies and drive boxes. Checked against
-// the spec's table (spec.md, Piece types), never against Fleischmann's catalogue.
+// The exact system's catalog: its joints, paths, states, bodies and drive boxes. Checked against
+// the spec's table (spec.md, Piece types), never against Fleischmann's catalog.
 #include <catch2/catch_test_macros.hpp>
-
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
@@ -14,9 +13,11 @@
 #include "tolerance.hpp"
 #include "train/drive_box.hpp"
 #include "train/exact_catalog.hpp"
+#include "train/exact_pose.hpp"
 
 using namespace train;
 using namespace train::testing;
+using Catch::Matchers::WithinAbs;
 
 namespace {
 
@@ -68,26 +69,64 @@ TEST_CASE("every joint of every exact piece type is exactly the spec's table val
     }
 }
 
+TEST_CASE("the prototype's known values come out exactly") {
+    // D = 500 - 250 sqrt3 = 2h; R2 = R1 + D = 1713/2 - 250 sqrt3
+    ExactNumber h = mm(125) * (mm(2) - E(0, 0, 8));
+    REQUIRE(h == E(2000, 0, -1000));
+    ExactNumber D = h * mm(2);
+    REQUIRE(D == E(4000, 0, -2000));
+    REQUIRE(E(2852) + D == E(6852, 0, -2000));
+    // R1-30 B, from the spec: (713/4, 713/2 - (713/4) sqrt3), i.e. (r sin 30, r - r cos 30).
+    ExactNumber r1 = E(2852);
+    REQUIRE(r1 * exactSin(2) == E(1426));
+    REQUIRE(r1 - r1 * exactCos(2) == E(2852, 0, -1426));
+}
+
+TEST_CASE("every joint of every exact piece type, turned to each of the 24 headings, stays on the 1/8 grid") {
+    // The exact types hold only 1/8 coefficients, so an off-grid result would throw.
+    for (const auto& [id, joints] : exactJoints())
+        for (std::size_t j = 0; j < joints.size(); ++j)
+            for (int k = 0; k < kHeadings; ++k) {
+                INFO(id << " joint " << j << " heading " << k);
+                ExactVec r;
+                REQUIRE_NOTHROW(r = rotate(k, joints[j].position));
+                // And turning back gives the joint again, exactly.
+                REQUIRE(rotate(-k, r) == joints[j].position);
+            }
+}
+
 namespace {
 
 using Key = std::pair<int, int>;
 
-const Catalog& catalogue() {
+const Catalog& catalog() {
     static const Catalog c = exactCatalog();
     return c;
 }
 
 double angleOf(int heading) { return heading * std::numbers::pi / 12; }
 
+// The branch that leaves A heading 0 and reaches (250, h) heading 15 degrees: an arc of radius r
+// turning 15 degrees, then a straight of length l. Solves
+//   r sin 15 + l cos 15 = 250,  r (1 - cos 15) + l sin 15 = h.
+struct ArcThenLine {
+    double radius, line;
+};
+ArcThenLine branchArcThenLine() {
+    const double a = std::numbers::pi / 12, h = 250 - 125 * std::sqrt(3.0);
+    const double det = std::sin(a) * std::sin(a) - std::cos(a) * (1 - std::cos(a));
+    return {(250 * std::sin(a) - std::cos(a) * h) / det, (std::sin(a) * h - (1 - std::cos(a)) * 250) / det};
+}
+
 }  // namespace
 
-TEST_CASE("the catalogue holds exactly the exact piece types, with the exact joints as double geometry") {
+TEST_CASE("the catalog holds exactly the exact piece types, with the exact joints as double geometry") {
     const auto table = specTable();
-    REQUIRE(catalogue().size() == table.size());
+    REQUIRE(catalog().size() == table.size());
     for (const auto& [id, joints] : exactJoints()) {
         INFO(id);
-        REQUIRE(catalogue().count(id) == 1);
-        const PieceType& t = catalogue().at(id);
+        REQUIRE(catalog().count(id) == 1);
+        const PieceType& t = catalog().at(id);
         REQUIRE(t.id == id);
         REQUIRE(t.joints.size() == joints.size());
         for (std::size_t j = 0; j < joints.size(); ++j) {
@@ -106,7 +145,7 @@ TEST_CASE("each piece type has the paths of its routes, and no others") {
         {"BW30L", {{0, 1}, {0, 2}}}, {"BW30R", {{0, 1}, {0, 2}}}, {"P", {}}};
     for (const auto& [id, keys] : expected) {
         INFO(id);
-        const PieceType& t = catalogue().at(id);
+        const PieceType& t = catalog().at(id);
         REQUIRE(t.paths.size() == 2 * keys.size());
         for (const Key& k : keys) {
             REQUIRE(t.paths.count(k) == 1);
@@ -116,7 +155,7 @@ TEST_CASE("each piece type has the paths of its routes, and no others") {
 }
 
 TEST_CASE("every path runs from its entry joint to its exit joint, tangent-continuous throughout") {
-    for (const auto& [id, t] : catalogue()) {
+    for (const auto& [id, t] : catalog()) {
         for (const auto& [key, path] : t.paths) {
             INFO(id << " " << key.first << "->" << key.second);
             const Joint& from = t.joints[key.first];
@@ -138,44 +177,45 @@ TEST_CASE("every path runs from its entry joint to its exit joint, tangent-conti
 TEST_CASE("the paths have the spec's shapes") {
     auto lengths = [](const char* id, int from, int to) {
         std::vector<double> out;
-        for (const Segment& s : catalogue().at(id).paths.at({from, to}).segments) out.push_back(s.length());
+        for (const Segment& s : catalog().at(id).paths.at({from, to}).segments) out.push_back(s.length());
         return out;
     };
     auto kinds = [](const char* id, int from, int to) {
         std::vector<Segment::Kind> out;
-        for (const Segment& s : catalogue().at(id).paths.at({from, to}).segments) out.push_back(s.kind);
+        for (const Segment& s : catalog().at(id).paths.at({from, to}).segments) out.push_back(s.kind);
         return out;
     };
     using K = Segment::Kind;
     REQUIRE(kinds("G250", 0, 1) == std::vector<K>{K::Line});
     REQUIRE(lengths("G250", 0, 1)[0] == 250.0);
     REQUIRE(kinds("R1-30", 0, 1) == std::vector<K>{K::Arc});
-    REQUIRE_THAT(catalogue().at("R1-30").paths.at({0, 1}).segments[0].radius, Catch::Matchers::WithinAbs(356.5, 1e-9));
+    REQUIRE_THAT(catalog().at("R1-30").paths.at({0, 1}).segments[0].radius, WithinAbs(356.5, kTolerance));
     // the counter curve and every switch branch: an arc of about 949.5 then a 4.4 mm straight
+    const ArcThenLine branch = branchArcThenLine();
     for (const char* id : {"GK15L", "W15R", "DW15", "DKW15"}) {
         const int to = std::string(id) == "DKW15" ? 3 : (std::string(id) == "DW15" ? 3 : (id[0] == 'G' ? 1 : 2));
         INFO(id);
         REQUIRE(kinds(id, 0, to) == std::vector<K>{K::Arc, K::Line});
-        REQUIRE_THAT(catalogue().at(id).paths.at({0, to}).segments[0].radius, Catch::Matchers::WithinAbs(949.469, 0.001));
-        REQUIRE_THAT(lengths(id, 0, to)[1], Catch::Matchers::WithinAbs(4.41, 0.01));
+        REQUIRE_THAT(catalog().at(id).paths.at({0, to}).segments[0].radius, WithinAbs(branch.radius, kTolerance));
+        REQUIRE_THAT(lengths(id, 0, to)[1], WithinAbs(branch.line, kTolerance));
     }
     // the slip's diagonal is a straight line at 15 degrees
     REQUIRE(kinds("DKW15", 2, 3) == std::vector<K>{K::Line});
-    REQUIRE_THAT(lengths("DKW15", 2, 3)[0], Catch::Matchers::WithinAbs(250 / std::cos(std::numbers::pi / 12), 1e-6));
+    REQUIRE_THAT(lengths("DKW15", 2, 3)[0], WithinAbs(250 / std::cos(std::numbers::pi / 12), kTolerance));
     // the curved switch: A->B an R1 arc; A->C a straight of D, then the same arc
     for (const char* id : {"BW30L", "BW30R"}) {
         INFO(id);
         REQUIRE(kinds(id, 0, 1) == std::vector<K>{K::Arc});
         REQUIRE(kinds(id, 0, 2) == std::vector<K>{K::Line, K::Arc});
-        REQUIRE_THAT(lengths(id, 0, 2)[0], Catch::Matchers::WithinAbs(500 - 250 * std::sqrt(3.0), 1e-9));
-        REQUIRE_THAT(catalogue().at(id).paths.at({0, 2}).segments[1].radius, Catch::Matchers::WithinAbs(356.5, 1e-9));
+        REQUIRE_THAT(lengths(id, 0, 2)[0], WithinAbs(500 - 250 * std::sqrt(3.0), kTolerance));
+        REQUIRE_THAT(catalog().at(id).paths.at({0, 2}).segments[1].radius, WithinAbs(356.5, kTolerance));
     }
 }
 
 TEST_CASE("states: 0 is A to B, then A to C, then A to D, and the slip's are crossing and branch") {
     auto routes = [](const char* id) {
         std::vector<std::vector<int>> out;
-        for (const State& s : catalogue().at(id).states) out.push_back(s.route);
+        for (const State& s : catalog().at(id).states) out.push_back(s.route);
         return out;
     };
     using R = std::vector<std::vector<int>>;
@@ -186,11 +226,11 @@ TEST_CASE("states: 0 is A to B, then A to C, then A to D, and the slip's are cro
     REQUIRE(routes("BW30R") == R{{1, 0, 0}, {2, 0, 0}});
     REQUIRE(routes("DW15") == R{{1, 0, 0, 0}, {2, 0, 0, 0}, {3, 0, 0, 0}});
     REQUIRE(routes("DKW15") == R{{1, 0, 3, 2}, {3, 2, 1, 0}});
-    REQUIRE(catalogue().at("DKW15").states[0].name == "crossing");
-    REQUIRE(catalogue().at("DKW15").states[1].name == "branch");
+    REQUIRE(catalog().at("DKW15").states[0].name == "crossing");
+    REQUIRE(catalog().at("DKW15").states[1].name == "branch");
     REQUIRE(routes("X15") == R{{1, 0, 3, 2}});
     REQUIRE(routes("P") == R{{kDeadEnd}});
-    REQUIRE(catalogue().at("P").stubLength == 50.0);
+    REQUIRE(catalog().at("P").stubLength == 50.0);
 }
 
 namespace {
@@ -250,7 +290,7 @@ TEST_CASE("the body width is 32.8 mm") { REQUIRE(kTrackBodyWidth == 32.8); }
 
 TEST_CASE("neighbour clearance: pieces attached at two joints of one piece never overlap") {
     // Each neighbour's body is a kBody square starting at its joint and pointing away from the piece.
-    for (const auto& [id, t] : catalogue()) {
+    for (const auto& [id, t] : catalog()) {
         for (std::size_t i = 0; i < t.joints.size(); ++i)
             for (std::size_t j = i + 1; j < t.joints.size(); ++j) {
                 INFO(id << " joints " << i << " and " << j);
@@ -262,7 +302,7 @@ TEST_CASE("neighbour clearance: pieces attached at two joints of one piece never
 
 TEST_CASE("end faces are clean, except the curved switches' B end, which declares a trim") {
     const double w = kBody / 2;
-    for (const auto& [id, t] : catalogue()) {
+    for (const auto& [id, t] : catalog()) {
         const bool curvedSwitch = id == "BW30L" || id == "BW30R";
         // Only the curved switches declare a trim: strip ahead of B, from the route A -> C.
         REQUIRE(t.trims.size() == (curvedSwitch ? 1u : 0u));
@@ -313,7 +353,7 @@ Poly boxPolygon(const DriveBox& box) {
 TEST_CASE("drive boxes: the switches and the slip have them, each selecting a state other than 0") {
     const std::map<std::string, std::vector<int>> expected = {
         {"W15L", {1}}, {"W15R", {1}}, {"DW15", {1, 2}}, {"DKW15", {1}}, {"BW30L", {1}}, {"BW30R", {1}}};
-    for (const auto& [id, t] : catalogue()) {
+    for (const auto& [id, t] : catalog()) {
         INFO(id);
         std::vector<int> selects;
         for (const DriveBox& b : t.driveBoxes) selects.push_back(b.selects);
@@ -324,7 +364,7 @@ TEST_CASE("drive boxes: the switches and the slip have them, each selecting a st
 }
 
 TEST_CASE("drive boxes lie clear of every route's body and of the trim strip, by more than the click slack") {
-    for (const auto& [id, t] : catalogue()) {
+    for (const auto& [id, t] : catalog()) {
         for (std::size_t b = 0; b < t.driveBoxes.size(); ++b) {
             const DriveBox& box = t.driveBoxes[b];
             INFO(id << " box " << b);
@@ -343,7 +383,7 @@ TEST_CASE("drive boxes lie clear of every route's body and of the trim strip, by
 }
 
 TEST_CASE("drive box positions (spec): mirrored to the branch side for the switches, on D's side for the slip") {
-    auto box = [](const char* id, int i) { return catalogue().at(id).driveBoxes.at(i); };
+    auto box = [](const char* id, int i) { return catalog().at(id).driveBoxes.at(i); };
     requireNear(box("W15L", 0).centre, {60, -37});
     requireNear(box("W15R", 0).centre, {60, 37});
     requireNear(box("DW15", 0).centre, {60, 37});

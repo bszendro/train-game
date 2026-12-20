@@ -21,7 +21,7 @@ _Avoid_: Viewport, view (alone)
 ### Track
 
 **Track system**:
-A catalogue of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one.
+A catalog of piece types with its own geometry rules: Fleischmann (real numbers, gaps allowed) or the exact system (every connection exact). Each GameMap uses one.
 _Avoid_: Track set, standard
 
 **Piece type**:
@@ -58,7 +58,7 @@ The one placed piece in an exact-system layout that has an absolute pose; every 
 _Avoid_: Origin piece, root (reserved for switches)
 
 **Body**:
-A piece's ballast bed: 32.8 mm wide in the exact system, ending square at each joint.
+A piece's ballast bed: 32.8 mm wide in both track systems, ending square at each joint.
 _Avoid_: Bed, footprint
 
 **Trim**:

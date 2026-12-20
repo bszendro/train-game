@@ -9,7 +9,7 @@ Terms follow `GLOSSARY.md`. The geometry, the checks and the drawings all come f
 
 ## Problem
 
-The default GameMap's outer loop misses by 13.106 mm. The [outer-loop research](../outer-loop-gap/research/outer-loop-closure.md) showed this is the real Fleischmann geometry, not a bug: the catalogue's own drawings can't all hold for rigid pieces. The fix is a second, invented track system in which every connection is exact by construction.
+The default GameMap's outer loop misses by 13.106 mm. The [outer-loop research](../outer-loop-gap/research/outer-loop-closure.md) showed this is the real Fleischmann geometry, not a bug: the catalog's own drawings can't all hold for rigid pieces. The fix is a second, invented track system in which every connection is exact by construction.
 
 ## Decisions
 
@@ -36,7 +36,7 @@ These were agreed in grilling sessions on 2026-12-17 and 2026-12-18.
 
 The field is ℚ(√2, √3), of degree 4 over ℚ, with basis 1, √2, √3, √6. It holds cos 15° = (√6 + √2)/4 and sin 15° = (√6 − √2)/4, so the cosine and sine of every multiple of 15° are built from these by exact rotation. Division works too: multiplying by the three conjugates (flip the sign of √2, of √3, or of both) makes the denominator rational. In storage, a quotient must land back on the global denominator's grid; one that doesn't is an error.
 
-A placed joint's position is the anchor plus a sum of each piece's local joint vectors, each turned once by its piece's rotation. Rotations never compound, because a rotation is just an integer k from 0 to 23. So one global denominator is enough. It is **8**: every catalogue joint, turned to each of the 24 headings, has coefficients in eighths of a millimetre (`geometry.py` checks this), so every joint of every layout does too, provided the anchor's position does. R1-15 and R2-15 need eighths as they stand, and the 30° curves and curved switches need them at some headings. The default layout happens to stay on quarters. Equality is exact, because 1, √2, √3 and √6 are linearly independent over ℚ, so two numbers are equal exactly when their coefficients are.
+A placed joint's position is the anchor plus a sum of each piece's local joint vectors, each turned once by its piece's rotation. Rotations never compound, because a rotation is just an integer k from 0 to 23. So one global denominator is enough. It is **8**: every catalog joint, turned to each of the 24 headings, has coefficients in eighths of a millimetre (`geometry.py` checks this), so every joint of every layout does too, provided the anchor's position does. R1-15 and R2-15 need eighths as they stand, and the 30° curves and curved switches need them at some headings. The default layout happens to stay on quarters. Equality is exact, because 1, √2, √3 and √6 are linearly independent over ℚ, so two numbers are equal exactly when their coefficients are.
 
 ## Design constants
 
@@ -90,7 +90,7 @@ Each piece type has its own local frame. Joint A is at the origin, and the track
 | BW30L / BW30R | Curved switch | B (713/4, ±(713/2 − (713/4)√3)) ±30°, as R1-30; C = B + (D, 0): (2713/4 − 250√3, ±(713/2 − (713/4)√3)) ±30° | A→B arc R1; A→C a straight of D, then arc R1. C's body is trimmed ahead of B |
 | P | Buffer stop | A only (drawn 50 mm) | none: a dead end |
 
-The default layout uses neither R1-15 nor R2-15. They stay in the catalogue for other layouts.
+The default layout uses neither R1-15 nor R2-15. They stay in the catalog for other layouts.
 
 The counter curves GK15L/GK15R come in a mirror pair. No single piece can serve both turn directions: a piece that looks the same from both ends would need y/x = tan 7.5°, which is irrational, so such a piece can't put its joint on the rows' rational grid. Fleischmann gets away with one 6138 only because its geometry isn't exact.
 
@@ -102,7 +102,7 @@ So the crossover route is a straight of D, then R1 through 60°: the inner R1 ci
 
 Every crossover curve is R1. The east crossover is the west one mirrored about the vertical centre line, which swaps left for right, so each end uses one BW30L and one BW30R. With Fleischmann's 36° the same arrangement misses the row by about 9 mm, which is part of where today's gaps come from.
 
-**Path fitting** (`fit()` in the script). Given two joint poses, the script tries an arc then a straight, then a straight then an arc, solving a 2 × 2 linear system for the radius and length. If neither gives a positive radius and length, it falls back to a biarc. Paths affect only how pieces look and how the train moves along them. They never move a joint.
+**Path fitting** (`fit()` in the script). Given two joint poses, the script tries an arc then a straight, then a straight then an arc, solving a 2 × 2 linear system for the radius and length. Every piece type's paths fit one of these. Paths affect only how pieces look and how the train moves along them. They never move a joint.
 
 States, drive boxes and joint naming follow the existing switch conventions in `catalog.cpp`: state 0 is A→B, then A→C and A→D. The double slip's states are "crossing" and "branch". Drive boxes (decided in ticket 04; Fleischmann's conventions, in the piece's local frame, centre in mm) are 50 × 14 mm and lie clear of every route's body and of the trim strip by more than the 4 mm click slack:
 
@@ -155,8 +155,8 @@ These are the very places where today's map has its 13.106, 8.4, 0.9 and 0.3 mm 
 ## Keeping the systems apart
 
 Fleischmann may be retired later (decision 2), so the two systems must stay separable, with no branches to unpick:
-- **Exact numbers stay out of the shared types.** The exact numbers and the exact catalogue live in their own files. The catalogue yields ordinary `PieceType`s with `double` geometry plus a separate table of exact joints. `PieceType`, `Layout`, movement and drawing never learn which system a map uses.
-- **One switch point.** The loader reads the map's track system once, and that picks the catalogue and the placement mode: check-free poses (ADR-0002) or one anchor with exact checks. No other code branches on the system.
+- **Exact numbers stay out of the shared types.** The exact numbers and the exact catalog live in their own files. The catalog yields ordinary `PieceType`s with `double` geometry plus a separate table of exact joints. `PieceType`, `Layout`, movement and drawing never learn which system a map uses.
+- **One switch point.** The loader reads the map's track system once, and that picks the catalog and the placement mode: check-free poses (ADR-0002) or one anchor with exact checks. No other code branches on the system.
 - **Shared features are system-neutral.** Paths as segment sequences, drive boxes, the trim and the body width work the same for both.
 
 **Retiring Fleischmann** is then a deletion: `fleischmannCatalog()` and its builders in `core/src/catalog.cpp`, `core/tests/catalog_tests.cpp`, the Fleischmann maps in `gamemaps/`, the check-free placement mode, and the track-system field's Fleischmann value. ADR-0002 is then fully superseded.
@@ -164,7 +164,7 @@ Fleischmann may be retired later (decision 2), so the two systems must stay sepa
 ## Open questions
 
 1. **The crossover curve.** Resolved 2026-12-18: the Fleischmann-style curved switches use R1 throughout, and the ≈ 301 mm curve of the earlier BWO is gone.
-2. **G50.** Resolved 2026-12-18 by the 250 mm base length: every row fills with G250, and G50, G200 and G100 are gone from the catalogue. (A 200 mm slip was tried first. It also filled the rows, but it cut h to 26.8 mm, too little for neighbouring pieces to clear at the switch and slip ends.) A half-length G125 can be added if a layout needs one.
+2. **G50.** Resolved 2026-12-18 by the 250 mm base length: every row fills with G250, and G50, G200 and G100 are gone from the catalog. (A 200 mm slip was tried first. It also filled the rows, but it cut h to 26.8 mm, too little for neighbouring pieces to clear at the switch and slip ends.) A half-length G125 can be added if a layout needs one.
 3. **Drive boxes** for the new switches and the slip. Resolved 2026-12-18 (ticket 04): see the table in *Piece types*.
 
 ## Tickets
@@ -172,7 +172,8 @@ Fleischmann may be retired later (decision 2), so the two systems must stay sepa
 1. [ADR for the exact track system](issues/01-adr-exact-track-system.md)
 2. [Glossary terms for the exact track system](issues/02-glossary-terms.md)
 3. [Exact numbers and exact joint poses in core](issues/03-exact-numbers-and-poses.md)
-4. [The exact system's piece types](issues/04-exact-catalogue.md)
+4. [The exact system's piece types](issues/04-exact-catalog.md)
 5. [Loading exact-system GameMaps](issues/05-loader.md)
 6. [Draw the ballast at the body width, with the curved switches' trim](issues/06-ballast-width-and-trim.md)
 7. [The new default GameMap on the exact system](issues/07-default-gamemap.md)
+8. [Attach defaults in exact-system maps](issues/08-attach-defaults.md)

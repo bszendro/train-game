@@ -93,7 +93,7 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
             sz[0].get<double>() <= 0 || sz[1].get<double>() <= 0)
             throw LayoutError("malformed 'size': expected [width, height], both positive");
         Vec2 size{sz[0].get<double>(), sz[1].get<double>()};
-        // The one place the map's track system is read: it picks the catalogue and the placement.
+        // The one place the map's track system is read: it picks the catalog and the placement.
         if (doc.contains("trackSystem") && !doc["trackSystem"].is_string())
             throw LayoutError("'trackSystem' must be a string");
         TrackSystem sys = trackSystem(doc.value("trackSystem", ""), overrides);

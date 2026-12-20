@@ -1,5 +1,5 @@
 // Loading exact-system GameMaps, on the small exact test pieces (test_catalog.hpp). The only
-// names from the real catalogues here are in the test of which system a piece type belongs to.
+// names from the real catalogs here are in the test of which system a piece type belongs to.
 #include <catch2/catch_test_macros.hpp>
 
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -203,7 +203,7 @@ TEST_CASE("coefficients that overflow while placing name the pieces and joints")
 }
 
 TEST_CASE("a piece type from the other system fails, naming the piece") {
-    // the real catalogues: which system a type belongs to is a fact about them
+    // the real catalogs: which system a type belongs to is a fact about them
     requireLoadError(loadGameMap(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}")),
                      {"piece 0", "6101", "fleischmann"});
     requireLoadError(loadGameMap(exactMap(std::string(R"({"id": "a", "type": "G250", )") + kAnchor + "}," +
@@ -218,7 +218,7 @@ TEST_CASE("a piece type from the other system fails, naming the piece") {
 TEST_CASE("an anchor in a Fleischmann map fails") {
     requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "6101", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
                                  testCatalog()),
-                     {"unknown piece type"});  // the test catalogue has no 6101
+                     {"unknown piece type"});  // the test catalog has no 6101
     requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "S100", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
                                  testCatalog()),
                      {"anchor", "exact"});
