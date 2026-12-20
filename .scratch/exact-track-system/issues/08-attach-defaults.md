@@ -6,7 +6,7 @@ This reverses the review change recorded in [05](05-loader.md#answer), which rem
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 ## The rule
 
