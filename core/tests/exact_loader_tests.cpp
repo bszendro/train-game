@@ -196,7 +196,7 @@ TEST_CASE("coefficients that overflow while placing name the pieces and joints")
                      {"overflow", "piece 'a'", "joint B"});
 }
 
-TEST_CASE("the built-in catalog is the exact one: a Fleischmann piece type is unknown") {
+TEST_CASE("the built-in catalog is the exact one: a former piece type like 6101 is unknown") {
     REQUIRE(loadGameMap(exactMap(std::string(R"({"type": "G250", )") + kAnchor + "}")).ok());
     requireLoadError(loadGameMap(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}")),
                      {"unknown piece type '6101'"});
