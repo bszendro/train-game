@@ -21,4 +21,4 @@ void drawDriveBoxes(const DrawTarget& target, const train::Layout& layout);
 // Draws the locomotive over the track, its rear bogie `bogieSpacing` behind the front one;
 // draws nothing if the rear bogie is off the track.
 void drawLocomotive(const DrawTarget& target, const train::Layout& layout,
-                    const train::Locomotive& loco, double bogieSpacing);
+                    const train::Locomotive& loco);

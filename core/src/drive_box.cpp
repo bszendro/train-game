@@ -59,14 +59,11 @@ std::optional<DriveBoxRef> driveBoxAt(const Layout& layout, Vec2 point, double s
     return std::nullopt;
 }
 
-bool requestThrow(Layout& layout, DriveBoxRef ref, const std::optional<Locomotive>& loco,
-                  double spacing) {
+bool requestThrow(Layout& layout, DriveBoxRef ref, const std::optional<Locomotive>& loco) {
     const DriveBox* box = boxOf(layout, ref);
     if (!box) return false;
     if (loco) {
-        if (loco->front.piece == ref.piece) return false;
-        const auto rear = rearBogie(layout, loco->front, spacing);
-        if (rear && rear->piece == ref.piece) return false;
+        if (loco->front.piece == ref.piece || loco->rear.piece == ref.piece) return false;
     }
     const int state = layout.pieces()[ref.piece].state;
     layout.setState(ref.piece, state == box->selects ? 0 : box->selects);

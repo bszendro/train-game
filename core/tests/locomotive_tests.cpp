@@ -122,8 +122,8 @@ TEST_CASE("walk backward through the entry joint off the track") {
 
 TEST_CASE("step backing off the track through the entry joint reverts and stops") {
     Layout l = lone();
-    Locomotive loco{{0, 0, 1, 5}, -300};
-    step(l, loco, 0.1, 0);
+    Locomotive loco = *placeLocomotive(l, {0, 0, 1, 5}, -300, 0);
+    step(l, loco, 0.1);
     requireAt(loco.front, 0, 0, 1, 5);
     REQUIRE(loco.speed == 0);
 }
@@ -208,19 +208,23 @@ TEST_CASE("off the track: entering through a can't-enter route") {
     REQUIRE_FALSE(walk(l, {0, 0, 1, 50}, 60));
 }
 
-TEST_CASE("rear bogie is the front walked back by the spacing") {
+TEST_CASE("a placed locomotive's rear bogie is the front walked back by the spacing") {
     Layout l = chain();
-    requireAt(rearBogie(l, {1, 0, 1, 30}, kSpacing), 0, 0, 1, 30);
-    requireAt(rearBogie(l, {0, 0, 1, 150 - 100}, 40), 0, 0, 1, 10);
-    REQUIRE_FALSE(rearBogie(l, {0, 0, 1, 50}, kSpacing));  // chain start is a free end
+    auto a = placeLocomotive(l, {1, 0, 1, 30}, 300, kSpacing);
+    REQUIRE(a);
+    requireAt(a->front, 1, 0, 1, 30);
+    requireAt(a->rear, 0, 0, 1, 30);
+    REQUIRE(a->speed == 300);
+    requireAt(placeLocomotive(l, {0, 0, 1, 150 - 100}, 0, 40)->rear, 0, 0, 1, 10);
+    REQUIRE_FALSE(placeLocomotive(l, {0, 0, 1, 50}, 0, kSpacing));  // chain start is a free end
 }
 
 TEST_CASE("rear bogie on an arc is a chord shorter than the spacing") {
     Layout l = circle();
     BogiePos front = *enterAt(l, 0, 0, 150);
-    auto rear = rearBogie(l, front, kSpacing);
-    REQUIRE(rear);
-    Vec2 f = poseAt(l, front).pos, r = poseAt(l, *rear).pos;
+    auto loco = placeLocomotive(l, front, 0, kSpacing);
+    REQUIRE(loco);
+    Vec2 f = poseAt(l, front).pos, r = poseAt(l, loco->rear).pos;
     double chord = std::hypot(f.x - r.x, f.y - r.y);
     const double radius = testCatalog().at("C90").paths.at({0, 1}).segments.front().radius;
     REQUIRE(chord < kSpacing);
@@ -246,41 +250,41 @@ TEST_CASE("heading is not flipped by backing") {
 
 TEST_CASE("step moves speed * dt, clamped to 0.1 s") {
     Layout l = circle();
-    Locomotive a{*enterAt(l, 0, 0, 100), 200};
+    Locomotive a = *placeLocomotive(l, *enterAt(l, 0, 0, 100), 200, kSpacing);
     Locomotive b = a;
-    step(l, a, 0.5, kSpacing);
-    step(l, b, 0.1, kSpacing);
+    step(l, a, 0.5);
+    step(l, b, 0.1);
     requireNear(poseAt(l, a.front).pos, poseAt(l, b.front).pos);
     Layout l2 = circle();
-    Locomotive c{*enterAt(l2, 0, 0, 10), 200};
-    step(l2, c, 0.05, kSpacing);
+    Locomotive c = *placeLocomotive(l2, *enterAt(l2, 0, 0, 10), 200, kSpacing);
+    step(l2, c, 0.05);
     requireAt(c.front, 0, 0, 1, 20);
 }
 
 TEST_CASE("N small steps equal one step of N * dt, across joints too") {
     Layout l = circle();
-    Locomotive a{*enterAt(l, 0, 0, 150), 300};
+    Locomotive a = *placeLocomotive(l, *enterAt(l, 0, 0, 150), 300, kSpacing);
     Locomotive b = a;
-    for (int i = 0; i < 5; ++i) step(l, a, 0.02, kSpacing);
-    step(l, b, 0.1, kSpacing);
+    for (int i = 0; i < 5; ++i) step(l, a, 0.02);
+    step(l, b, 0.1);
     requireNear(poseAt(l, a.front).pos, poseAt(l, b.front).pos);
     REQUIRE(a.front.piece == b.front.piece);
 }
 
 TEST_CASE("negative speed backs up and zero speed stays") {
     Layout l = chain();
-    Locomotive loco{{2, 0, 1, 10}, -300};
-    step(l, loco, 0.1, 0);  // 30 mm back
+    Locomotive loco = *placeLocomotive(l, {2, 0, 1, 10}, -300, 0);
+    step(l, loco, 0.1);  // 30 mm back
     requireAt(loco.front, 1, 0, 1, 80);
     loco.speed = 0;
-    step(l, loco, 0.1, 0);
+    step(l, loco, 0.1);
     requireAt(loco.front, 1, 0, 1, 80);
 }
 
 TEST_CASE("front off the track reverts the front bogie and stops") {
     Layout l = lone();
-    Locomotive loco{{0, 0, 1, 95}, 300};
-    step(l, loco, 0.1, 0);
+    Locomotive loco = *placeLocomotive(l, {0, 0, 1, 95}, 300, 0);
+    step(l, loco, 0.1);
     requireAt(loco.front, 0, 0, 1, 95);
     REQUIRE(loco.speed == 0);
 }
@@ -289,16 +293,17 @@ TEST_CASE("rear bogie alone off the track reverts and stops when backing toward 
     Layout l = chain();
     // Front on piece 1 at s = 5 (rear at piece 0, s = 5), backing 30 mm: the front would be on
     // piece 0 at s = 75 but the rear at -25, off the free end.
-    Locomotive loco{{1, 0, 1, 5}, -300};
-    step(l, loco, 0.1, 100);
+    Locomotive loco = *placeLocomotive(l, {1, 0, 1, 5}, -300, 100);
+    step(l, loco, 0.1);
     requireAt(loco.front, 1, 0, 1, 5);
+    requireAt(loco.rear, 0, 0, 1, 5);
     REQUIRE(loco.speed == 0);
 }
 
 TEST_CASE("describe lists the front bogie and the rear bogie as dump lines") {
     Layout l = chain();
-    Locomotive loco{*enterAt(l, 1, 0, 40), 300};
-    REQUIRE(describe(l, loco, kSpacing) ==
+    Locomotive loco = *placeLocomotive(l, *enterAt(l, 1, 0, 40), 300, kSpacing);
+    REQUIRE(describe(l, loco) ==
             "loco_piece=1\n"
             "loco_entry=A\n"
             "loco_exit=B\n"
@@ -311,11 +316,11 @@ TEST_CASE("describe lists the front bogie and the rear bogie as dump lines") {
             "rear_y=0.000\n");
 }
 
-TEST_CASE("describe names the piece id when it has one and omits the rear when off the track") {
+TEST_CASE("describe names the piece id when it has one") {
     Layout l(testCatalog());
     l.placeAt("S100", 0, 0, pi / 2, 0, "first");
-    Locomotive loco{*enterAt(l, 0, 0, 50), 0};
-    REQUIRE(describe(l, loco, kSpacing) ==
+    Locomotive loco = *placeLocomotive(l, *enterAt(l, 0, 0, 50), 0, 50);
+    REQUIRE(describe(l, loco) ==
             "loco_piece=0\n"
             "loco_piece_id=first\n"
             "loco_entry=A\n"
@@ -324,7 +329,9 @@ TEST_CASE("describe names the piece id when it has one and omits the rear when o
             "loco_x=0.000\n"
             "loco_y=50.000\n"
             "loco_heading_deg=90.000\n"
-            "loco_speed=0.000\n");
+            "loco_speed=0.000\n"
+            "rear_x=0.000\n"
+            "rear_y=0.000\n");
 }
 
 TEST_CASE("routeOf gives the exit joint for the piece's state, kDeadEnd where it can't be entered") {
@@ -401,13 +408,13 @@ TEST_CASE("a trailing entry from either branch passes to the root and leaves the
             // Forward the front bogie leads into the switch, backing up the rear one does.
             for (double speed : {300.0, -300.0}) {
                 Layout l = switchWithStubs(state);
-                Locomotive loco = speed > 0 ? Locomotive{{stub, 1, 0, 90}, speed}
-                                            : Locomotive{{stub, 0, 1, 60}, speed};
+                const BogiePos front = speed > 0 ? BogiePos{stub, 1, 0, 90} : BogiePos{stub, 0, 1, 60};
+                Locomotive loco = *placeLocomotive(l, front, speed, 50);
                 // 210 mm on, both bogies are past the switch, on the root's stub.
-                for (int i = 0; i < 7; ++i) step(l, loco, 0.1, 50);
+                for (int i = 0; i < 7; ++i) step(l, loco, 0.1);
                 REQUIRE(loco.speed == speed);
                 REQUIRE(loco.front.piece == 1);
-                REQUIRE(rearBogie(l, loco.front, 50)->piece == 1);
+                REQUIRE(loco.rear.piece == 1);
                 REQUIRE(l.pieces()[0].state == state);
             }
         }
@@ -417,13 +424,14 @@ TEST_CASE("a trailing entry from either branch passes to the root and leaves the
 TEST_CASE("a facing entry never throws a switch, driving forward or backing up") {
     for (int state : {0, 1}) {
         Layout l = switchWithStubs(state);
-        Locomotive forward{{1, 0, 1, 90}, 300};  // on the root's stub, heading for the switch
-        step(l, forward, 0.1, 50);
+        // on the root's stub, heading for the switch
+        Locomotive forward = *placeLocomotive(l, {1, 0, 1, 90}, 300, 50);
+        step(l, forward, 0.1);
         requireAt(forward.front, 0, 0, state == 0 ? 1 : 2, 20);
         REQUIRE(l.pieces()[0].state == state);
         // Facing away from the switch on the same stub, the rear bogie leading into the root.
-        Locomotive backing{{1, 1, 0, 60}, -300};
-        step(l, backing, 0.1, 50);
+        Locomotive backing = *placeLocomotive(l, {1, 1, 0, 60}, -300, 50);
+        step(l, backing, 0.1);
         requireAt(backing.front, 1, 1, 0, 30);
         REQUIRE(l.pieces()[0].state == state);
     }
@@ -431,19 +439,20 @@ TEST_CASE("a facing entry never throws a switch, driving forward or backing up")
 
 TEST_CASE("a bogie already on a switch keeps its path when the switch is thrown") {
     Layout l = switchWithStubs(1);
-    Locomotive loco{{0, 0, 2, 60}, 300};  // both bogies on the switch, on A -> C
+    // both bogies on the switch, on A -> C
+    Locomotive loco = *placeLocomotive(l, {0, 0, 2, 60}, 300, 50);
     l.setState(0, 0);
-    step(l, loco, 0.1, 50);
+    step(l, loco, 0.1);
     requireAt(loco.front, 0, 0, 2, 90);
-    requireAt(rearBogie(l, loco.front, 50), 0, 0, 2, 40);
+    requireAt(loco.rear, 0, 0, 2, 40);
 }
 
 TEST_CASE("a locomotive running onto a buffer stop stops with its front bogie short of the joint") {
     Layout l(testCatalog());
     l.placeAt("S100", 0, 0, 0);
     l.placeAttached("BS");  // its joint at (100, 0)
-    Locomotive loco{{0, 0, 1, 80}, 300};
-    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60, 50);
+    Locomotive loco = *placeLocomotive(l, {0, 0, 1, 80}, 300, 50);
+    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60);
     REQUIRE(loco.speed == 0);
     requireAt(loco.front, 0, 0, 1, 100);  // 80 + 4 * 5 mm: exactly at the joint
     REQUIRE_FALSE(walk(l, loco.front, 1));
@@ -454,8 +463,31 @@ TEST_CASE("a locomotive backing onto a buffer stop stops when its rear bogie rea
     Layout l(testCatalog());
     l.placeAt("S100", 0, 0, 0);
     l.placeAttached("BS", 0, JointRef{0, 0});  // behind the chain's start
-    Locomotive loco{{0, 0, 1, 70}, -300};      // rear bogie 20 mm from the joint
-    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60, 50);
+    // rear bogie 20 mm from the joint
+    Locomotive loco = *placeLocomotive(l, {0, 0, 1, 70}, -300, 50);
+    for (int i = 0; i < 60; ++i) step(l, loco, 1.0 / 60);
     REQUIRE(loco.speed == 0);
     requireAt(loco.front, 0, 0, 1, 50);
+}
+
+TEST_CASE("after a trailing entry from the unset branch the rear bogie stays on its branch") {
+    Layout l = switchWithStubs(1);           // set to A -> C
+    // on B's stub, heading into the switch
+    Locomotive loco = *placeLocomotive(l, {2, 1, 0, 90}, 300, 50);
+    Vec2 lastRear = poseAt(l, loco.rear).pos;
+    bool sawFrontPastRoot = false;
+    for (int i = 0; i < 6; ++i) {  // 30 mm a step: the front leaves through A on step 4
+        step(l, loco, 0.1);
+        REQUIRE(loco.speed == 300);
+        const BogiePos& rear = loco.rear;
+        if (rear.piece == 0) {
+            REQUIRE(rear.entry == 1);  // B -> A, the path it came in on
+            REQUIRE(rear.exit == 0);
+        }
+        if (loco.front.piece == 1 && rear.piece == 0) sawFrontPastRoot = true;
+        Vec2 r = poseAt(l, rear).pos;
+        REQUIRE(std::hypot(r.x - lastRear.x, r.y - lastRear.y) <= 30 + kTolerance);
+        lastRear = r;
+    }
+    REQUIRE(sawFrontPastRoot);
 }

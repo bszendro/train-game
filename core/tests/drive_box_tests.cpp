@@ -72,17 +72,17 @@ Layout switchLine() {
 }
 
 Locomotive locoAt(const Layout& l, int piece, double s) {
-    return Locomotive{*enterAt(l, piece, 0, s), 0};
+    return *placeLocomotive(l, *enterAt(l, piece, 0, s), 0, kSpacing);
 }
 
 }  // namespace
 
 TEST_CASE("a throw request throws a free switch from B to C and back") {
     Layout l = switchLine();
-    REQUIRE(requestThrow(l, DriveBoxRef{1}, std::nullopt, kSpacing));
+    REQUIRE(requestThrow(l, DriveBoxRef{1}, std::nullopt));
     REQUIRE(l.pieces()[1].state == 1);
     // the locomotive elsewhere
-    REQUIRE(requestThrow(l, DriveBoxRef{1}, locoAt(l, 0, 50), kSpacing));
+    REQUIRE(requestThrow(l, DriveBoxRef{1}, locoAt(l, 0, 50)));
     REQUIRE(l.pieces()[1].state == 0);
 }
 
@@ -90,7 +90,7 @@ TEST_CASE("a throw request is refused while either bogie is on the switch") {
     Layout l = switchLine();
     // Both bogies on it; only the front one (the rear still before it); only the rear one.
     for (const Locomotive& loco : {locoAt(l, 1, 60), locoAt(l, 1, 10), locoAt(l, 2, 10)}) {
-        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{1}, loco, kSpacing));
+        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{1}, loco));
         REQUIRE(l.pieces()[1].state == 0);
     }
 }
@@ -98,17 +98,18 @@ TEST_CASE("a throw request is refused while either bogie is on the switch") {
 TEST_CASE("after a trailing entry, a request is refused while the rear bogie is on the switch") {
     Layout l = switchLine();
     l.placeAttached("S100", 0, JointRef{1, 2});  // piece 3, on C
-    Locomotive loco{*enterAt(l, 3, 1, 50), 10};  // towards the switch, which is in state B
-    while (loco.front.piece != 0 && loco.speed != 0) step(l, loco, 0.1, kSpacing);
+    // towards the switch, which is in state B
+    Locomotive loco = *placeLocomotive(l, *enterAt(l, 3, 1, 50), 10, kSpacing);
+    while (loco.front.piece != 0 && loco.speed != 0) step(l, loco, 0.1);
     REQUIRE(loco.front.piece == 0);
-    REQUIRE(rearBogie(l, loco.front, kSpacing)->piece == 1);
-    REQUIRE_FALSE(requestThrow(l, DriveBoxRef{1}, loco, kSpacing));
+    REQUIRE(loco.rear.piece == 1);
+    REQUIRE_FALSE(requestThrow(l, DriveBoxRef{1}, loco));
     REQUIRE(l.pieces()[1].state == 0);
 }
 
 TEST_CASE("a throw request on a plain piece does nothing") {
     Layout l = switchLine();
-    REQUIRE_FALSE(requestThrow(l, DriveBoxRef{0}, std::nullopt, kSpacing));
+    REQUIRE_FALSE(requestThrow(l, DriveBoxRef{0}, std::nullopt));
     REQUIRE(l.pieces()[0].state == 0);
 }
 
@@ -143,7 +144,7 @@ TEST_CASE("a click on a box selects its state, or goes back to 0 if that state i
                                              std::tuple{0, 2, 1}, std::tuple{1, 0, 2},
                                              std::tuple{1, 2, 0}, std::tuple{1, 1, 2}}) {
         l.setState(tw, before);
-        REQUIRE(requestThrow(l, DriveBoxRef{tw, box}, std::nullopt, kSpacing));
+        REQUIRE(requestThrow(l, DriveBoxRef{tw, box}, std::nullopt));
         REQUIRE(l.pieces()[tw].state == after);
     }
 }
@@ -152,7 +153,7 @@ TEST_CASE("both boxes of a switch are refused while a bogie is on it") {
     Layout l(testCatalog());
     l.placeAt("TW", 0, 0, 0);
     for (int box : {0, 1}) {
-        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{0, box}, locoAt(l, 0, 60), kSpacing));
+        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{0, box}, locoAt(l, 0, 60)));
     }
     REQUIRE(l.pieces()[0].state == 0);
 }

@@ -121,9 +121,9 @@ TEST_CASE("the 6157's drive boxes are on both sides, the left one selecting C, t
     requireNear(driveBoxPose(l, DriveBoxRef{sw, 1})->centre, {60, -37});
     requireNear(driveBoxPose(l, DriveBoxRef{sw, 1})->towardTrack, {0, 1});
     REQUIRE_FALSE(driveBoxPose(l, DriveBoxRef{sw, 2}));
-    REQUIRE(requestThrow(l, DriveBoxRef{sw, 0}, std::nullopt, 100));
+    REQUIRE(requestThrow(l, DriveBoxRef{sw, 0}, std::nullopt));
     REQUIRE(l.pieces()[sw].state == 1);
-    REQUIRE(requestThrow(l, DriveBoxRef{sw, 1}, std::nullopt, 100));
+    REQUIRE(requestThrow(l, DriveBoxRef{sw, 1}, std::nullopt));
     REQUIRE(l.pieces()[sw].state == 2);
 }
 
@@ -206,17 +206,17 @@ TEST_CASE("the 6164's drive box is at the middle on the D side and each click fl
     REQUIRE_FALSE(driveBoxPose(l, DriveBoxRef{slip, 1}));
     // Crossing: toward the track.
     requireNear(*driveKnob(l, DriveBoxRef{slip}), {100, 40 - kDriveKnobOffset});
-    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt, 100));
+    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt));
     REQUIRE(l.pieces()[slip].state == 1);
     requireNear(*driveKnob(l, DriveBoxRef{slip}), {100, 40 + kDriveKnobOffset});
 
     // Refused with either bogie on it: the front just in, then the rear still in.
     for (double front : {250.0, 450.0}) {
-        const Locomotive loco{*walk(l, {before, 0, 1, 0}, front), 0};
-        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{slip}, loco, 100));
+        const Locomotive loco = *placeLocomotive(l, *walk(l, {before, 0, 1, 0}, front), 0, 100);
+        REQUIRE_FALSE(requestThrow(l, DriveBoxRef{slip}, loco));
         REQUIRE(l.pieces()[slip].state == 1);
     }
-    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt, 100));
+    REQUIRE(requestThrow(l, DriveBoxRef{slip}, std::nullopt));
     REQUIRE(l.pieces()[slip].state == 0);
 }
 

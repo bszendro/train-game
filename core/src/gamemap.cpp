@@ -63,7 +63,7 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
                           std::to_string(*length) + "]");
     }
     setup.start = *start;
-    if (!rearBogie(layout, setup.start, bogieSpacing))
+    if (!placeLocomotive(layout, setup.start, setup.speed, bogieSpacing))
         throw LayoutError("train.start: the rear bogie would be off the track");
     return setup;
 }

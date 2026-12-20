@@ -78,8 +78,11 @@ std::optional<BogiePos> walk(const Layout& layout, BogiePos pos, double distance
     return pos;
 }
 
-std::optional<BogiePos> rearBogie(const Layout& layout, const BogiePos& front, double spacing) {
-    return walk(layout, front, -spacing);
+std::optional<Locomotive> placeLocomotive(const Layout& layout, const BogiePos& front, double speed,
+                                          double spacing) {
+    const auto rear = walk(layout, front, -spacing);
+    if (!rear) return std::nullopt;
+    return Locomotive{front, *rear, speed};
 }
 
 Pose bodyPose(Vec2 rear, Vec2 front) {
@@ -87,17 +90,20 @@ Pose bodyPose(Vec2 rear, Vec2 front) {
             std::atan2(front.y - rear.y, front.x - rear.x)};
 }
 
-void step(const Layout& layout, Locomotive& loco, double dt, double spacing) {
+void step(const Layout& layout, Locomotive& loco, double dt) {
     dt = std::clamp(dt, 0.0, kMaxDt);
-    const auto front = walk(layout, loco.front, loco.speed * dt);
-    if (front && rearBogie(layout, *front, spacing)) {
+    const double distance = loco.speed * dt;
+    const auto front = walk(layout, loco.front, distance);
+    const auto rear = walk(layout, loco.rear, distance);
+    if (front && rear) {
         loco.front = *front;
+        loco.rear = *rear;
     } else {
         loco.speed = 0;
     }
 }
 
-std::string describe(const Layout& layout, const Locomotive& loco, double spacing) {
+std::string describe(const Layout& layout, const Locomotive& loco) {
     const BogiePos& f = loco.front;
     std::string out;
     auto line = [&out](const char* key, const std::string& value) {
@@ -122,11 +128,9 @@ std::string describe(const Layout& layout, const Locomotive& loco, double spacin
     number("loco_y", pose.pos.y);
     number("loco_heading_deg", pose.heading * 180.0 / std::numbers::pi);
     number("loco_speed", loco.speed);
-    if (auto rear = rearBogie(layout, f, spacing)) {
-        Pose rp = poseAt(layout, *rear);
-        number("rear_x", rp.pos.x);
-        number("rear_y", rp.pos.y);
-    }
+    const Pose rear = poseAt(layout, loco.rear);
+    number("rear_x", rear.pos.x);
+    number("rear_y", rear.pos.y);
     return out;
 }
 

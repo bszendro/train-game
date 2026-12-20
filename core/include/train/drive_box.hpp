@@ -46,7 +46,6 @@ std::optional<DriveBoxRef> driveBoxAt(const Layout& layout, Vec2 point, double s
 // The player's click on a box: throws the switch to the state the box selects, or back to state 0
 // if that is already set, and returns true. Refused, changing nothing, while either bogie of the
 // locomotive is on the switch, and for a box the piece doesn't have.
-bool requestThrow(Layout& layout, DriveBoxRef ref, const std::optional<Locomotive>& loco,
-                  double spacing);
+bool requestThrow(Layout& layout, DriveBoxRef ref, const std::optional<Locomotive>& loco);
 
 }  // namespace train

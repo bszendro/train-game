@@ -295,18 +295,14 @@ void drawDriveBoxes(const DrawTarget& target, const Layout& layout) {
     }
 }
 
-void drawLocomotive(const DrawTarget& target, const Layout& layout, const train::Locomotive& loco,
-                    double bogieSpacing) {
-    auto rear = train::rearBogie(layout, loco.front, bogieSpacing);
-    if (rear) {
-        const Canvas v(target);
-        train::Pose body = train::bodyPose(train::poseAt(layout, *rear).pos,
-                                           train::poseAt(layout, loco.front).pos);
-        Vec2 dir{std::cos(body.heading), std::sin(body.heading)};
-        // The 1 mm outline is centred on the 190 x 36 mm body's edge, as in the prototype.
-        fillRect(v, body.pos, dir, kBodyLength + kOutline, kBodyWidth + kOutline, kOutlineColour);
-        fillRect(v, body.pos, dir, kBodyLength - kOutline, kBodyWidth - kOutline, kBodyColour);
-        Vec2 cab{body.pos.x + dir.x * kCabOffset, body.pos.y + dir.y * kCabOffset};
-        fillRect(v, cab, dir, kCabLength, kCabWidth, kCabColour);
-    }
+void drawLocomotive(const DrawTarget& target, const Layout& layout, const train::Locomotive& loco) {
+    const Canvas v(target);
+    train::Pose body = train::bodyPose(train::poseAt(layout, loco.rear).pos,
+                                       train::poseAt(layout, loco.front).pos);
+    Vec2 dir{std::cos(body.heading), std::sin(body.heading)};
+    // The 1 mm outline is centred on the 190 x 36 mm body's edge, as in the prototype.
+    fillRect(v, body.pos, dir, kBodyLength + kOutline, kBodyWidth + kOutline, kOutlineColour);
+    fillRect(v, body.pos, dir, kBodyLength - kOutline, kBodyWidth - kOutline, kBodyColour);
+    Vec2 cab{body.pos.x + dir.x * kCabOffset, body.pos.y + dir.y * kCabOffset};
+    fillRect(v, cab, dir, kCabLength, kCabWidth, kCabColour);
 }

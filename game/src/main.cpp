@@ -138,7 +138,7 @@ bool writeDump(const std::string& file, const State& s) {
         out << train::describeSwitches(s.map->layout);
     }
     if (s.screen == Screen::Game && s.map && s.loco) {
-        out << train::describe(s.map->layout, *s.loco, train::kBogieSpacing);
+        out << train::describe(s.map->layout, *s.loco);
     }
     out << s.display;
     out << "frame=" << s.frame << "\n";
@@ -280,7 +280,9 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
             state.screen = Screen::Game;
             state.loco.reset();  // Start always puts the locomotive back at its start
             if (state.map->train)
-                state.loco = train::Locomotive{state.map->train->start, state.map->train->speed};
+                // The loader checked that the rear bogie is on the track.
+                state.loco = train::placeLocomotive(state.map->layout, state.map->train->start,
+                                                    state.map->train->speed, train::kBogieSpacing);
             // The view starts on the front bogie's start point (or the GameMap's middle).
             train::Vec2 target{state.map->size.x * 0.5, state.map->size.y * 0.5};
             if (state.loco) target = train::poseAt(state.map->layout, state.loco->front).pos;
@@ -481,7 +483,7 @@ int main(int argc, char** argv) {
                         state.camera, {event.button.x, event.button.y}, view);
                     train::Layout& layout = state.map->layout;
                     if (const auto box = train::driveBoxAt(layout, world, train::kDriveBoxSlack))
-                        train::requestThrow(layout, *box, state.loco, train::kBogieSpacing);
+                        train::requestThrow(layout, *box, state.loco);
                 }
             }
             if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
@@ -533,7 +535,7 @@ int main(int argc, char** argv) {
             drawTrack(target, state.map->layout);
             drawDriveBoxes(target, state.map->layout);
             if (state.loco)
-                drawLocomotive(target, state.map->layout, *state.loco, train::kBogieSpacing);
+                drawLocomotive(target, state.map->layout, *state.loco);
         }
         ImGui::Render();
         // On a HiDPI display the renderer works in pixels and ImGui in points: the backend
@@ -555,7 +557,7 @@ int main(int argc, char** argv) {
 
         // Advance sim time.
         if (state.screen == Screen::Game && state.map && state.loco)
-            train::step(state.map->layout, *state.loco, dt, train::kBogieSpacing);
+            train::step(state.map->layout, *state.loco, dt);
         state.time += dt;
         ++state.frame;
     }
