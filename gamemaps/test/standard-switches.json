@@ -1,18 +1,18 @@
-// A 6170 with a 6171 on its branch, every route ending dead, with a 6114 and a 6138. The 6170's
-// drive box is flipped to its branch side. Switch state 0 = B, 1 = C. Lengths in mm, angles in
-// degrees (CCW, y up).
+// A W15L with a W15R on its branch, every route ending dead, with an R1-15 attached by its B.
+// The W15L's drive box is flipped to its branch side. Switch state 0 = B, 1 = C. Lengths in mm;
+// the anchor is in eighths of a mm, its heading in 15-degree steps.
 {
   "format": 1,
+  "trackSystem": "exact",
   "size": [1200, 400],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [50, 150, 0]},
-    {"type": "6101"},
-    {"id": "sw-a", "type": "6170", "flipDriveBox": true},
-    {"type": "6114"},
-    {"type": "6101"},
-    {"id": "sw-b", "type": "6171", "attach": {"to": {"piece": "sw-a", "joint": "C"}}},
-    {"type": "6138", "attach": {"joint": "B", "to": {"piece": "sw-b", "joint": "B"}}},
-    {"type": "6101", "attach": {"to": {"piece": "sw-b", "joint": "C"}}}
+    {"id": "start", "type": "G250", "anchor": {"at": [[400, 0, 0, 0], [1200, 0, 0, 0]], "heading": 0}},
+    {"id": "sw-a", "type": "W15L", "flipDriveBox": true},
+    {"type": "G250"},
+    {"type": "G250"},
+    {"id": "sw-b", "type": "W15R", "attach": {"to": {"piece": "sw-a", "joint": "C"}}},
+    {"type": "R1-15", "attach": {"joint": "B", "to": {"piece": "sw-b", "joint": "B"}}},
+    {"type": "G250", "attach": {"to": {"piece": "sw-b", "joint": "C"}}}
   ],
   "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
 }

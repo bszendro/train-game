@@ -1,15 +1,16 @@
-// A 6164 double slip with a 6101 on each of its four joints, every one ending dead. The locomotive
-// starts west of joint A: in crossing (state 0) it runs A -> B, in branch-off (state 1) A -> D.
-// Lengths in mm, angles in degrees (CCW, y up).
+// A DKW15 double slip with a G250 on each of its four joints, every one ending dead. The
+// locomotive starts west of joint A: in crossing (state 0) it runs A -> B, in branch (state 1)
+// A -> D. Lengths in mm; the anchor is in eighths of a mm, its heading in 15-degree steps.
 {
   "format": 1,
-  "size": [900, 400],
+  "trackSystem": "exact",
+  "size": [1000, 400],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [150, 200, 0]},
-    {"id": "slip", "type": "6164"},
-    {"id": "east", "type": "6101"},
-    {"id": "south-west", "type": "6101", "attach": {"to": {"piece": "slip", "joint": "C"}}},
-    {"id": "north-east", "type": "6101", "attach": {"to": {"piece": "slip", "joint": "D"}}}
+    {"id": "start", "type": "G250", "anchor": {"at": [[800, 0, 0, 0], [1600, 0, 0, 0]], "heading": 0}},
+    {"id": "slip", "type": "DKW15"},
+    {"id": "east", "type": "G250"},
+    {"id": "south-west", "type": "G250", "attach": {"to": {"piece": "slip", "joint": "C"}}},
+    {"id": "north-east", "type": "G250", "attach": {"to": {"piece": "slip", "joint": "D"}}}
   ],
   "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
 }

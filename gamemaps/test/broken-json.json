@@ -1,2 +1,2 @@
 // Deliberately broken: not valid JSON (trailing comma, missing brace).
-{ "format": 1, "size": [1400, 900], "pieces": [ ,
+{ "format": 1, "trackSystem": "exact", "size": [1400, 900], "pieces": [ ,
