@@ -15,7 +15,6 @@ namespace train {
 namespace {
 
 using nlohmann::json;
-constexpr double kDegToRad = std::numbers::pi / 180.0;
 
 int jointIndex(const json& letter) {
     std::string s = letter.get<std::string>();
