@@ -1,23 +1,26 @@
-// Minimal closed R1 oval: two 6101 straights per side, five 6120 curves per end.
-// Lengths in mm, angles in degrees (CCW, y up).
+// Minimal closed R1 oval: two G250 straights per side, six R1-30 curves per end. The locomotive
+// runs counter-clockwise. A piece with no "attach" puts its A on the previous piece's first free
+// joint. Lengths in mm; the anchor is in eighths of a mm, its heading in 15-degree steps.
 {
   "format": 1,
   "size": [1400, 900],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [500, 93.5, 0]},
-    {"type": "6101"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6101"},
-    {"type": "6101"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120"},
-    {"type": "6120", "id": "last"}
+    {"id": "start", "type": "G250", "anchor": {"at": [[4000, 0, 0, 0], [800, 0, 0, 0]], "heading": 0}},
+    {"type": "G250"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "G250"},
+    {"type": "G250"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30"},
+    {"type": "R1-30", "id": "last"}
   ],
   "connections": [
     [ { "piece": "last", "joint": "B" }, { "piece": "start", "joint": "A" } ]

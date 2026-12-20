@@ -74,7 +74,7 @@ struct DriveBox {
     int selects = 1;           // a state other than 0
 };
 
-// A piece's body (its ballast bed) is this wide, the same for every piece of both track systems.
+// A piece's body (its ballast bed) is this wide, the same for every piece.
 inline constexpr double kTrackBodyWidth = 32.8;  // mm
 
 inline constexpr double kTrimStripLength = 80.0;  // mm, outward from the joint

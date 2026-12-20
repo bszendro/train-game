@@ -1,5 +1,7 @@
 # An exact track system alongside Fleischmann, with joints placed by attachment and checked by equality
 
+**Status:** Accepted; its Fleischmann half (two systems side by side, Fleischmann maps keeping ADR-0002) is superseded by [ADR-0004](0004-fleischmann-retired.md).
+
 Maps on the exact track system place joints by attaching each piece to a joint that is already placed, starting from one anchor piece, and loading checks every connection by exact equality. A mismatch is a load error, so a layout that looks closed is closed, with a gap of exactly 0. This supersedes [ADR-0002](0002-layout-stores-poses-and-connections.md)'s "no gap checks" for exact-system maps only. Fleischmann maps keep ADR-0002's behaviour.
 
 The reason is the [outer-loop research](../../.scratch/outer-loop-gap/research/outer-loop-closure.md): the default GameMap's outer loop misses by 13.106 mm, and that is the real Fleischmann geometry, not a bug. The catalog's own drawings can't all hold for rigid pieces, so Fleischmann's geometry can't close exactly. The fix is a second, invented track system in which every connection is exact by construction. See [the spec](../../.scratch/exact-track-system/spec.md).

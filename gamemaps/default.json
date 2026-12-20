@@ -1,15 +1,13 @@
-// The default GameMap on the exact track system: Gleisplan.jpg's topology, every connection exact.
+// The default GameMap: Gleisplan.jpg's topology, every connection exact.
 // Two loops (inner R1, outer R2) joined at each end by a 60-degree crossover of two curved
 // switches; rows a-e on the bottom side (a at the top, inside the loops; c the inner loop's
 // bottom row, d the outer loop's), with a three-way switch, a double slip and two buffer-stopped
 // sidings (rows a and e). Anchor: the inner loop's west curved switch, root at (500, 200), so that the whole map lies inside the size.
 // The two outer curved switches are set to state 1 (their loop route) so the locomotive runs
 // clockwise round the outer loop. A piece with no "attach" puts its A on the previous piece's
-// first free joint (past the anchor's A); "attach" names only what differs. Lengths in mm. The old Fleischmann default is
-// fleischmann-default.json.
+// first free joint (past the anchor's A); "attach" names only what differs. Lengths in mm.
 {
   "format": 1,
-  "trackSystem": "exact",
   "size": [3000, 1100],
   "pieces": [
     {"id": "cs-west-inner", "type": "BW30R", "anchor": {"at": [[4000, 0, 0, 0], [1600, 0, 0, 0]], "heading": 12}},

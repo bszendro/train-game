@@ -1,14 +1,15 @@
-// A 6157 with a 6101 on each of its three routes, every one ending dead. State 0 = B (straight),
-// 1 = C (left), 2 = D (right). Lengths in mm, angles in degrees (CCW, y up).
+// A DW15 with a G250 on each of its three routes, every one ending dead. State 0 = B (straight),
+// 1 = C (left), 2 = D (right). Lengths in mm; the anchor is in eighths of a mm, its heading in
+// 15-degree steps.
 {
   "format": 1,
   "size": [900, 400],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [50, 200, 0]},
-    {"id": "three-way", "type": "6157"},
-    {"type": "6101"},
-    {"type": "6101", "attach": {"to": {"piece": "three-way", "joint": "C"}}},
-    {"type": "6101", "attach": {"to": {"piece": "three-way", "joint": "D"}}}
+    {"id": "start", "type": "G250", "anchor": {"at": [[400, 0, 0, 0], [1600, 0, 0, 0]], "heading": 0}},
+    {"id": "three-way", "type": "DW15"},
+    {"type": "G250"},
+    {"type": "G250", "attach": {"to": {"piece": "three-way", "joint": "C"}}},
+    {"type": "G250", "attach": {"to": {"piece": "three-way", "joint": "D"}}}
   ],
   "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
 }

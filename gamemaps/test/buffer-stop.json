@@ -1,12 +1,12 @@
-// A straight run into a buffer stop 6116: two 6101 straights, the locomotive driving east.
-// Lengths in mm, angles in degrees (CCW, y up).
+// A straight run into a buffer stop P: two G250 straights, the locomotive driving east.
+// Lengths in mm; the anchor is in eighths of a mm, its heading in 15-degree steps.
 {
   "format": 1,
   "size": [800, 600],
   "pieces": [
-    {"id": "start", "type": "6101", "at": [175, 300, 0]},
-    {"id": "run", "type": "6101"},
-    {"id": "stop", "type": "6116"}
+    {"id": "start", "type": "G250", "anchor": {"at": [[1200, 0, 0, 0], [2400, 0, 0, 0]], "heading": 0}},
+    {"id": "run", "type": "G250"},
+    {"id": "stop", "type": "P"}
   ],
   "train": { "start": { "piece": "start", "entry": "A", "distance": 150 }, "speed": 300 }
 }

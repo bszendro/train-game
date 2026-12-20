@@ -1,5 +1,5 @@
 // The exact system's catalog: its joints, paths, states, bodies and drive boxes. Checked against
-// the spec's table (spec.md, Piece types), never against Fleischmann's catalog.
+// the spec's table (spec.md, Piece types).
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 

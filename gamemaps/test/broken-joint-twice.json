@@ -1,11 +1,8 @@
-// Deliberately broken: joint A of the first piece is connected twice.
+// Deliberately broken: joint B of the first piece is connected twice (b goes there by default,
+// then c names it too).
 { "format": 1, "size": [1400, 900],
   "pieces": [
-    { "id": "a", "type": "6101", "at": [100, 100, 0] },
-    { "id": "b", "type": "6101", "at": [700, 100, 0] },
-    { "id": "c", "type": "6101", "at": [700, 300, 0] }
-  ],
-  "connections": [
-    [ { "piece": "a", "joint": "B" }, { "piece": "b", "joint": "A" } ],
-    [ { "piece": "a", "joint": "B" }, { "piece": "c", "joint": "A" } ]
+    { "id": "a", "type": "G250", "anchor": {"at": [[800, 0, 0, 0], [800, 0, 0, 0]], "heading": 0} },
+    { "id": "b", "type": "G250" },
+    { "id": "c", "type": "G250", "attach": {"to": {"piece": "a", "joint": "B"}} }
   ] }

@@ -107,6 +107,9 @@ inline Catalog testCatalog() {
 //   XE  as XD, but radius 500 (so a ring made with XE misses by a little)
 //   XT  fake switch: A, B straight on, C 100 mm to the left of B, both heading 0
 //   XB  buffer stop: joint A only
+// The joint table also has the exact joints of testCatalog()'s pieces (S100, C90, LC, SW, TS, TSm,
+// TW, BS), and testExactCatalog() has those pieces as they are, paths, states and drive boxes
+// included, so loader tests can drive trains and throw switches on an exact map.
 inline ExactPose exactRoot() { return ExactPose({ExactNumber(), ExactNumber()}, kHalfTurn); }
 
 inline std::vector<ExactPose> exactCurve(int radiusMm, int k) {
@@ -123,12 +126,24 @@ inline ExactJointTable testExactJoints() {
     t["XT"] = {exactRoot(), ExactPose({ExactNumber::fromMm(250), ExactNumber()}, 0),
                ExactPose({ExactNumber::fromMm(250), ExactNumber::fromMm(100)}, 0)};
     t["XB"] = {exactRoot()};
+    auto at = [](int xMm, int yMm, int heading) {
+        return ExactPose({ExactNumber::fromMm(xMm), ExactNumber::fromMm(yMm)}, heading);
+    };
+    t["S100"] = {exactRoot(), at(100, 0, 0)};
+    t["C90"] = {exactRoot(), at(100, 100, 6)};
+    t["LC"] = {exactRoot(), at(150, 100, 6)};
+    t["SW"] = {exactRoot(), at(100, 0, 0), at(100, 50, 0)};
+    t["TS"] = t["SW"];
+    t["TSm"] = t["SW"];
+    t["TW"] = {exactRoot(), at(100, 0, 0), at(100, 50, 0), at(100, -50, 0)};
+    t["BS"] = {exactRoot()};
     return t;
 }
 
 inline Catalog testExactCatalog() {
-    Catalog c;
+    Catalog c = testCatalog();
     for (const auto& [id, joints] : testExactJoints()) {
+        if (c.count(id)) continue;
         PieceType t;
         t.id = id;
         for (const ExactPose& j : joints) t.joints.push_back({j.position.toVec2(), j.heading * kPi / 12});

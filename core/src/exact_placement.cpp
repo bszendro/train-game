@@ -55,9 +55,6 @@ public:
 
     void placePiece(int i) {
         const PieceSpec& p = pieces_[i];
-        if (p.at)
-            throw LayoutError(describe(i, p.attachJoint) +
-                              " has 'at': in the exact track system only the anchor has an absolute pose");
         if (p.anchor && p.hasAttach)
             throw LayoutError(describe(i, p.attachJoint) + " has both 'anchor' and 'attach'");
         if (p.anchor) placeAnchor(i);
@@ -140,7 +137,7 @@ private:
     }
 
     // With no "to", a piece attaches to the previous piece's first free joint, A first, but past
-    // the anchor's A (as Fleischmann skips the A of a piece placed with 'at').
+    // the anchor's A.
     JointRef firstFreeJointBefore(int i) const {
         const int prev = i - 1;
         const std::vector<bool>& taken = taken_[prev];
@@ -175,26 +172,14 @@ private:
     std::vector<std::pair<JointRef, JointRef>> made_;
 };
 
-class ExactPlacer : public Placer {
-public:
-    explicit ExactPlacer(ExactJointTable joints) : joints_(std::move(joints)) {}
-
-    Layout place(const Catalog& catalog, const std::vector<PieceSpec>& pieces,
-                 const std::vector<ConnectionSpec>& connections) const override {
-        Build build(catalog, joints_, pieces);
-        for (int i = 0; i < static_cast<int>(pieces.size()); ++i) build.placePiece(i);
-        for (const ConnectionSpec& c : connections) build.connect(c);
-        return build.layout();
-    }
-
-private:
-    ExactJointTable joints_;
-};
-
 }  // namespace
 
-std::shared_ptr<const Placer> exactPlacer(ExactJointTable joints) {
-    return std::make_shared<ExactPlacer>(std::move(joints));
+Layout placeExactly(const Catalog& catalog, const ExactJointTable& joints, const std::vector<PieceSpec>& pieces,
+                    const std::vector<ConnectionSpec>& connections) {
+    Build build(catalog, joints, pieces);
+    for (int i = 0; i < static_cast<int>(pieces.size()); ++i) build.placePiece(i);
+    for (const ConnectionSpec& c : connections) build.connect(c);
+    return build.layout();
 }
 
 }  // namespace train
