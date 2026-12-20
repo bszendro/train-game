@@ -1,6 +1,6 @@
 #pragma once
-// Internal to the core library: a map's pieces as the loader reads them, and the Placer each
-// track system supplies to turn them into a Layout.
+// Internal to the core library: a map's pieces as the loader reads them, and the exact placement
+// that turns them into a Layout.
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -22,27 +22,19 @@ struct PieceSpec {
     std::string id;  // may be empty
     int state = 0;
     bool flipDriveBox = false;
-    std::optional<nlohmann::json> at;      // [x, y, degrees]: Fleischmann
-    std::optional<nlohmann::json> anchor;  // {"at": ..., "heading": k}: exact
+    std::optional<nlohmann::json> anchor;  // {"at": ..., "heading": k}
     bool hasAttach = false;
     int attachJoint = 0;            // my joint
-    // Absent: the previous piece's first free joint (past A, if that piece has a pose or is the anchor).
+    // Absent: the previous piece's first free joint (past A, if that piece is the anchor).
     std::optional<JointSpec> to;
 };
 
 using ConnectionSpec = std::pair<JointSpec, JointSpec>;
 
-class Placer {
-public:
-    virtual ~Placer() = default;
-    // Builds the layout, with every connection (attached and declared) made.
-    virtual Layout place(const Catalog& catalog, const std::vector<PieceSpec>& pieces,
-                         const std::vector<ConnectionSpec>& connections) const = 0;
-};
-
-std::shared_ptr<const Placer> fleischmannPlacer();
+// Builds the layout, with every connection (attached and declared) made and checked exactly.
 // `joints`: every piece type's exact joints (the real table, or a small one in tests).
-std::shared_ptr<const Placer> exactPlacer(ExactJointTable joints);
+Layout placeExactly(const Catalog& catalog, const ExactJointTable& joints, const std::vector<PieceSpec>& pieces,
+                    const std::vector<ConnectionSpec>& connections);
 
 // "unknown joint 'Z' of 'S100'" unless the type has that joint.
 inline void checkJointOf(const Catalog& catalog, const std::string& typeId, int joint) {

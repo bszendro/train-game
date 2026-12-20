@@ -136,7 +136,7 @@ Catalog exactCatalog() {
     auto add = [&c](PieceType t) { c[t.id] = std::move(t); };
     for (const char* id : {"G250", "R1-30", "R1-15", "R2-30", "R2-15", "GK15L", "GK15R"})
         add(build(id, {{0, 1}}, states({{1, 0}})));
-    // Drive boxes follow the Fleischmann switches' conventions (centre, angle, track side, distance
+    // Drive boxes follow the old Fleischmann switches' conventions (centre, angle, track side, distance
     // from the track's centreline, state selected), each placed clear of every route's body.
     // A standard switch's box: beside the root half, 37 mm from the straight, away from the branch.
     for (auto [id, turn] : {std::pair{"W15L", 1.0}, std::pair{"W15R", -1.0}}) {

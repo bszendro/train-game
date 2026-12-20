@@ -5,10 +5,10 @@
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <sstream>
-#include <numbers>
 #include <unordered_map>
 
 #include "placement.hpp"
+#include "train/exact_catalog.hpp"
 
 namespace train {
 
@@ -72,7 +72,7 @@ TrainSetup loadTrain(const json& train, const Layout& layout,
 
 namespace {
 
-LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides,
+LoadResult loadWith(std::string_view text, const Catalog& catalog, const ExactJointTable& joints,
                     double bogieSpacing) {
     LoadResult result;
     try {
@@ -92,10 +92,6 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
             sz[0].get<double>() <= 0 || sz[1].get<double>() <= 0)
             throw LayoutError("malformed 'size': expected [width, height], both positive");
         Vec2 size{sz[0].get<double>(), sz[1].get<double>()};
-        // The one place the map's track system is read: it picks the catalog and the placement.
-        if (doc.contains("trackSystem") && !doc["trackSystem"].is_string())
-            throw LayoutError("'trackSystem' must be a string");
-        TrackSystem sys = trackSystem(doc.value("trackSystem", ""), overrides);
         if (!doc.contains("pieces") || !doc["pieces"].is_array())
             throw LayoutError("missing 'pieces' array");
 
@@ -107,16 +103,7 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
         for (const json& p : doc["pieces"]) {
             PieceSpec spec;
             spec.type = p.at("type").get<std::string>();
-            if (!sys.catalog.count(spec.type)) {
-                std::string other = systemOfPieceType(spec.type);
-                if (!other.empty() && other != sys.name) {
-                    std::string id = p.value("id", "");
-                    throw LayoutError("piece " + (id.empty() ? std::to_string(pieces.size()) : "'" + id + "'") +
-                                      ": type '" + spec.type + "' belongs to the " + other +
-                                      " track system, but this map uses the " + sys.name + " system");
-                }
-                throw LayoutError("unknown piece type '" + spec.type + "'");
-            }
+            if (!catalog.count(spec.type)) throw LayoutError("unknown piece type '" + spec.type + "'");
             spec.id = p.value("id", "");
             if (!spec.id.empty() && ids.count(spec.id))
                 throw LayoutError("duplicate id '" + spec.id + "'");
@@ -132,7 +119,6 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
                 throw badField("flipDriveBox", "true or false");
             spec.state = p.value("state", 0);
             spec.flipDriveBox = p.value("flipDriveBox", false);
-            if (p.contains("at")) spec.at = p["at"];
             if (p.contains("anchor")) spec.anchor = p["anchor"];
             if (p.contains("attach")) {
                 spec.hasAttach = true;
@@ -147,7 +133,7 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
         if (doc.contains("connections"))
             for (const json& c : doc["connections"])
                 connections.push_back({jointSpec(c.at(0)), jointSpec(c.at(1))});
-        Layout layout = sys.placer->place(sys.catalog, pieces, connections);
+        Layout layout = placeExactly(catalog, joints, pieces, connections);
         std::optional<TrainSetup> train;
         if (doc.contains("train")) train = loadTrain(doc["train"], layout, ids, bogieSpacing);
         result.map = GameMap{size, std::move(layout), train};
@@ -161,7 +147,7 @@ LoadResult loadWith(std::string_view text, const TrackSystemOverrides& overrides
     return result;
 }
 
-LoadResult loadFile(const std::string& path, const TrackSystemOverrides& overrides,
+LoadResult loadFile(const std::string& path, const Catalog& catalog, const ExactJointTable& joints,
                     double bogieSpacing) {
     std::ifstream in(path, std::ios::binary);
     std::error_code ec;
@@ -172,26 +158,24 @@ LoadResult loadFile(const std::string& path, const TrackSystemOverrides& overrid
     }
     std::stringstream text;
     text << in.rdbuf();
-    return loadWith(text.str(), overrides, bogieSpacing);
+    return loadWith(text.str(), catalog, joints, bogieSpacing);
 }
 
 }  // namespace
 
 LoadResult loadGameMap(std::string_view text, double bogieSpacing) {
-    return loadWith(text, {}, bogieSpacing);
-}
-LoadResult loadGameMap(std::string_view text, const Catalog& catalog, double bogieSpacing) {
-    return loadWith(text, {catalog, std::nullopt}, bogieSpacing);
+    return loadWith(text, exactCatalog(), exactJoints(), bogieSpacing);
 }
 LoadResult loadGameMap(std::string_view text, const Catalog& catalog, const ExactJointTable& exactJoints,
                        double bogieSpacing) {
-    return loadWith(text, {catalog, exactJoints}, bogieSpacing);
+    return loadWith(text, catalog, exactJoints, bogieSpacing);
 }
 LoadResult loadGameMapFile(const std::string& path, double bogieSpacing) {
-    return loadFile(path, {}, bogieSpacing);
+    return loadFile(path, exactCatalog(), exactJoints(), bogieSpacing);
 }
-LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, double bogieSpacing) {
-    return loadFile(path, {catalog, std::nullopt}, bogieSpacing);
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, const ExactJointTable& exactJoints,
+                           double bogieSpacing) {
+    return loadFile(path, catalog, exactJoints, bogieSpacing);
 }
 
 }  // namespace train

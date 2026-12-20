@@ -3,7 +3,6 @@
 // 15-degree steps.
 {
   "format": 1,
-  "trackSystem": "exact",
   "size": [900, 400],
   "pieces": [
     {"id": "start", "type": "G250", "anchor": {"at": [[400, 0, 0, 0], [1600, 0, 0, 0]], "heading": 0}},

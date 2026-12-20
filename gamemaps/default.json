@@ -9,7 +9,6 @@
 // fleischmann-default.json.
 {
   "format": 1,
-  "trackSystem": "exact",
   "size": [3000, 1100],
   "pieces": [
     {"id": "cs-west-inner", "type": "BW30R", "anchor": {"at": [[4000, 0, 0, 0], [1600, 0, 0, 0]], "heading": 12}},

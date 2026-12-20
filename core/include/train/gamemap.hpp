@@ -4,8 +4,9 @@
 #include <string_view>
 
 #include "train/layout.hpp"
+#include "train/exact_pose.hpp"
 #include "train/locomotive.hpp"
-#include "train/track_system.hpp"
+#include "train/piece_type.hpp"
 
 namespace train {
 
@@ -27,26 +28,22 @@ struct LoadResult {
     bool ok() const { return map.has_value(); }
 };
 
-// The map's "trackSystem" field ("fleischmann", the default when absent, or "exact") picks the
-// catalog and how pieces are placed. In an exact map the first piece has
+// Pieces come from the exact catalog (exact_catalog.hpp). The first piece has
 // "anchor": {"at": [[a,b,c,d],[a,b,c,d]], "heading": k} (eighths of a mm; k in 0..23, steps of
 // 15 degrees), every other piece "attach": {"joint": .., "to": {"piece": .., "joint": ..}}
 // (defaults: joint A, on the previous piece's first free joint, past the anchor's A), and every
-// connection is checked exactly.
-// Angles in the file are degrees. `train.start` {piece, entry, distance} must put both bogies
+// connection is checked exactly (ADR-0003).
+// `train.start` {piece, entry, distance} must put both bogies
 // on the track; `bogieSpacing` is the distance the rear bogie sits behind the front one.
 LoadResult loadGameMap(std::string_view json, double bogieSpacing = kBogieSpacing);
-// As above, with `catalog` in place of the track system's own (tests use small catalogs).
-LoadResult loadGameMap(std::string_view json, const Catalog& catalog,
-                       double bogieSpacing = kBogieSpacing);
-// As above for an exact map, with its joints from `exactJoints` as well (the exact placer works
-// on exact joint poses, which a catalog of doubles doesn't hold).
+// As above, with `catalog` and its exact joints `exactJoints` in place of the exact catalog
+// (tests use small catalogs).
 LoadResult loadGameMap(std::string_view json, const Catalog& catalog, const ExactJointTable& exactJoints,
                        double bogieSpacing = kBogieSpacing);
 
 // Reads the file and loads it; an unreadable file is a load error too.
 LoadResult loadGameMapFile(const std::string& path, double bogieSpacing = kBogieSpacing);
-LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog,
+LoadResult loadGameMapFile(const std::string& path, const Catalog& catalog, const ExactJointTable& exactJoints,
                            double bogieSpacing = kBogieSpacing);
 
 }  // namespace train

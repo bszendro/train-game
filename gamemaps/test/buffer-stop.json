@@ -2,7 +2,6 @@
 // Lengths in mm; the anchor is in eighths of a mm, its heading in 15-degree steps.
 {
   "format": 1,
-  "trackSystem": "exact",
   "size": [800, 600],
   "pieces": [
     {"id": "start", "type": "G250", "anchor": {"at": [[1200, 0, 0, 0], [2400, 0, 0, 0]], "heading": 0}},

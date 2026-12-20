@@ -1,5 +1,5 @@
-// Loading exact-system GameMaps, on the small exact test pieces (test_catalog.hpp). The only
-// names from the real catalogs here are in the test of which system a piece type belongs to.
+// Placing a GameMap's pieces exactly, on the small exact test pieces (test_catalog.hpp). The only
+// names from the real catalog here are in the test that the built-in catalog is the exact one.
 #include <catch2/catch_test_macros.hpp>
 
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -19,7 +19,7 @@ namespace {
 const char* kAnchor = R"("anchor": {"at": [[0, 0, 0, 0], [0, 0, 0, 0]], "heading": 0})";
 
 std::string exactMap(const std::string& pieces, const std::string& extra = "") {
-    return R"({"format": 1, "trackSystem": "exact", "size": [3000, 3000], "pieces": [)" + pieces +
+    return R"({"format": 1, "size": [3000, 3000], "pieces": [)" + pieces +
            "]" + extra + "}";
 }
 
@@ -77,10 +77,6 @@ TEST_CASE("the anchor's position is in eighths of a mm and its heading a step of
     requireSameAngle(r.map->layout.pieces()[0].angle, std::numbers::pi / 6);
 }
 
-TEST_CASE("an unknown track system fails") {
-    requireLoadError(R"({"format": 1, "trackSystem": "marklin", "size": [1, 1], "pieces": []})", {"marklin"});
-}
-
 TEST_CASE("a declared connection that misses in position names the pieces and joints") {
     // eleven XC, an XD and an XE turn through 345 + 15 + 15 - 15... : headings close, positions don't
     std::vector<std::string> t = sized(11, "XC");
@@ -108,12 +104,10 @@ TEST_CASE("a second anchor fails, naming the piece and joint") {
                      {"anchor", "piece 'b'", "joint A"});
 }
 
-TEST_CASE("the first piece must be the anchor, and only it has an absolute pose") {
+TEST_CASE("the first piece must be the anchor") {
     requireLoadError(exactMap(R"({"type": "XS"})"), {"first piece must use 'anchor'"});
-    requireLoadError(exactMap(R"({"type": "XS", "at": [0, 0, 0]})"), {"'at'", "anchor", "piece 0", "joint A"});
-    requireLoadError(exactMap(std::string(R"({"id": "a", "type": "XS", )") + kAnchor + "}," +
-                              R"({"id": "b", "type": "XS", "at": [0, 0, 0], "attach": {"joint": "B"}})"),
-                     {"'at'", "piece 'b'", "joint B"});
+    // an old pose by "at" is not read: the piece simply has no anchor
+    requireLoadError(exactMap(R"({"type": "XS", "at": [0, 0, 0]})"), {"first piece must use 'anchor'"});
 }
 
 TEST_CASE("a piece with no attach goes with its A on the anchor's B") {
@@ -202,26 +196,10 @@ TEST_CASE("coefficients that overflow while placing name the pieces and joints")
                      {"overflow", "piece 'a'", "joint B"});
 }
 
-TEST_CASE("a piece type from the other system fails, naming the piece") {
-    // the real catalogs: which system a type belongs to is a fact about them
+TEST_CASE("the built-in catalog is the exact one: a Fleischmann piece type is unknown") {
+    REQUIRE(loadGameMap(exactMap(std::string(R"({"type": "G250", )") + kAnchor + "}")).ok());
     requireLoadError(loadGameMap(exactMap(std::string(R"({"type": "6101", )") + kAnchor + "}")),
-                     {"piece 0", "6101", "fleischmann"});
-    requireLoadError(loadGameMap(exactMap(std::string(R"({"id": "a", "type": "G250", )") + kAnchor + "}," +
-                                          R"({"id": "b", "type": "6101", "attach": {"to": {"piece": "a", "joint": "B"}}})")),
-                     {"piece 'b'", "6101", "fleischmann"});
-    // and the other way round
-    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "G250", "at": [0, 0, 0]}]})"),
-                     {"piece 0", "G250", "exact"});
-    REQUIRE(loadGameMap(R"({"format": 1, "size": [1000, 1000], "pieces": [{"type": "6101", "at": [0, 0, 0]}]})").ok());
-}
-
-TEST_CASE("an anchor in a Fleischmann map fails") {
-    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "6101", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
-                                 testCatalog()),
-                     {"unknown piece type"});  // the test catalog has no 6101
-    requireLoadError(loadGameMap(R"({"format": 1, "size": [100, 100], "pieces": [{"type": "S100", "anchor": {"at": [[0,0,0,0],[0,0,0,0]], "heading": 0}}]})",
-                                 testCatalog()),
-                     {"anchor", "exact"});
+                     {"unknown piece type '6101'"});
 }
 
 TEST_CASE("attaching to an explicit joint, and to a joint that is taken") {
