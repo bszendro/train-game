@@ -51,19 +51,24 @@ struct Canvas {
     ImDrawList* dl;
     Vec2 centre;
     ImVec2 half;
-    float minStroke;  // 1 px in points
+    float pointsPerMm;
+    float minStroke;  // 1 px in mm
 
     explicit Canvas(const DrawTarget& t)
         : dl(t.drawList),
           centre(t.viewCentre),
           half(t.displaySize.x * 0.5f, t.displaySize.y * 0.5f),
-          minStroke(1.0f / t.pixelsPerPoint) {}
+          pointsPerMm(static_cast<float>(t.pointsPerMm)),
+          minStroke(1.0f / (t.pixelsPerPoint * pointsPerMm)) {}
 
     ImVec2 toScreen(Vec2 p) const {
-        return ImVec2(half.x + static_cast<float>(p.x - centre.x),
-                      half.y - static_cast<float>(p.y - centre.y));
+        return ImVec2(half.x + static_cast<float>(p.x - centre.x) * pointsPerMm,
+                      half.y - static_cast<float>(p.y - centre.y) * pointsPerMm);
     }
-    float stroke(float w) const { return std::max(w, minStroke); }
+    // A world length (mm) in points.
+    float toPoints(double mm) const { return static_cast<float>(mm) * pointsPerMm; }
+    // A stroke width of `w` mm, at least 1 px, in points.
+    float stroke(float w) const { return toPoints(std::max(w, minStroke)); }
 };
 
 // Strokes every segment of the path, offset sideways by `offset` mm (left of travel positive).
@@ -74,7 +79,7 @@ void strokePath(const Canvas& v, const Path& path, float offset, float width, Im
             double r = g.radius - sgn * offset;
             ImVec2 c = v.toScreen(g.centre);
             // Screen y is flipped, so world angles are negated.
-            v.dl->PathArcTo(c, static_cast<float>(r), static_cast<float>(-g.startAngle),
+            v.dl->PathArcTo(c, v.toPoints(r), static_cast<float>(-g.startAngle),
                             static_cast<float>(-(g.startAngle + g.sweep)), 0);
             v.dl->PathStroke(col, ImDrawFlags_None, v.stroke(width));
         } else {

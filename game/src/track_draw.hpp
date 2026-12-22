@@ -3,13 +3,14 @@
 #include "train/gamemap.hpp"
 #include "train/locomotive.hpp"
 
-// Where to draw: `viewCentre` is the world point (mm) at the centre of the view; 1 mm = 1 pt,
-// screen y flipped. `displaySize` is in points.
+// Where to draw: `viewCentre` is the world point (mm) at the centre of the view, drawn at
+// `pointsPerMm` points per mm (the camera's), screen y flipped. `displaySize` is in points.
 struct DrawTarget {
     ImDrawList* drawList;
     train::Vec2 viewCentre;
     ImVec2 displaySize;
     float pixelsPerPoint;
+    double pointsPerMm;
 };
 
 // Draws the layout in the "Model" style.

@@ -15,9 +15,10 @@ double clampAxis(double c, double map, double view) {
 }
 
 // Clamp the shown centre from the wanted one.
+// `view` is in points; the clamp works on the mm it shows.
 void applyClamp(Camera& camera, Vec2 map, Vec2 view) {
-    camera.centre.x = clampAxis(camera.wanted.x, map.x, view.x);
-    camera.centre.y = clampAxis(camera.wanted.y, map.y, view.y);
+    camera.centre.x = clampAxis(camera.wanted.x, map.x, view.x / camera.pointsPerMm);
+    camera.centre.y = clampAxis(camera.wanted.y, map.y, view.y / camera.pointsPerMm);
 }
 
 // After a pan of the shown centre: clamp, and remember the result as the wanted centre.
@@ -34,8 +35,8 @@ void clampCamera(Camera& camera, Vec2 map, Vec2 view, bool moved) {
 
 }  // namespace
 
-Camera makeCamera(Vec2 target, Vec2 map, Vec2 view) {
-    Camera camera{target, target};
+Camera makeCamera(Vec2 target, Vec2 map, Vec2 view, double pointsPerMm) {
+    Camera camera{target, target, pointsPerMm};
     applyClamp(camera, map, view);
     return camera;
 }
@@ -50,8 +51,9 @@ void panByKeys(Camera& camera, PanKeys keys, double dt, const CameraSettings& se
         dx /= std::sqrt(2.0);
         dy /= std::sqrt(2.0);
     }
-    camera.centre.x += dx * settings.keyPanSpeed * dt;
-    camera.centre.y += dy * settings.keyPanSpeed * dt;
+    const double mm = settings.keyPanSpeed * dt / camera.pointsPerMm;
+    camera.centre.x += dx * mm;
+    camera.centre.y += dy * mm;
     clampCamera(camera, map, view, dx != 0 || dy != 0);
 }
 
@@ -63,19 +65,22 @@ void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSe
         if (dx == 0) dx = -dy;
         dy = 0;
     }
-    camera.centre.x += dx * settings.wheelUnit;
-    camera.centre.y += dy * settings.wheelUnit;
+    const double mm = settings.wheelUnit / camera.pointsPerMm;
+    camera.centre.x += dx * mm;
+    camera.centre.y += dy * mm;
     clampCamera(camera, map, view, dx != 0 || dy != 0);
 }
 
 Vec2 screenToWorld(const Camera& camera, Vec2 point, Vec2 view) {
-    return {camera.centre.x + point.x - view.x * 0.5, camera.centre.y - (point.y - view.y * 0.5)};
+    const double k = camera.pointsPerMm;
+    return {camera.centre.x + (point.x - view.x * 0.5) / k,
+            camera.centre.y - (point.y - view.y * 0.5) / k};
 }
 
 std::string describe(const Camera& camera) {
-    char buf[96];
-    std::snprintf(buf, sizeof buf, "camera_x=%.3f\ncamera_y=%.3f\n", camera.centre.x,
-                  camera.centre.y);
+    char buf[128];
+    std::snprintf(buf, sizeof buf, "camera_x=%.3f\ncamera_y=%.3f\npoints_per_mm=%.3f\n",
+                  camera.centre.x, camera.centre.y, camera.pointsPerMm);
     return buf;
 }
 

@@ -15,7 +15,7 @@ The track part of a GameMap: its placed pieces and the connections between their
 _Avoid_: Map, track plan, Gleisplan
 
 **Camera**:
-The player's view onto the GameMap: scrolled, never zoomed.
+The player's view onto the GameMap: scrolled, never zoomed, at one fixed scale (window points per mm, `kPointsPerMm`).
 _Avoid_: Viewport, view (alone)
 
 ### Track

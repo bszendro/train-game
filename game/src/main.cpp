@@ -287,7 +287,8 @@ void drawMenu(State& state, const std::string& mapFile, bool& focusStart, bool& 
             train::Vec2 target{state.map->size.x * 0.5, state.map->size.y * 0.5};
             if (state.loco) target = train::poseAt(state.map->layout, state.loco->front).pos;
             const ImVec2 d = ImGui::GetIO().DisplaySize;
-            state.camera = train::makeCamera(target, state.map->size, {d.x, d.y});
+            state.camera =
+                train::makeCamera(target, state.map->size, {d.x, d.y}, train::kPointsPerMm);
         }
         ImGui::SetCursorPosX(indent);
         if (ImGui::Button("Quit", size)) running = false;
@@ -531,7 +532,8 @@ int main(int argc, char** argv) {
         if (state.screen == Screen::Error) drawErrorPopup(state, focusStart);
         if (state.screen == Screen::Game && state.map) {
             const DrawTarget target{ImGui::GetBackgroundDrawList(), state.camera.centre,
-                                    io.DisplaySize, SDL_GetWindowPixelDensity(window)};
+                                    io.DisplaySize, SDL_GetWindowPixelDensity(window),
+                                    state.camera.pointsPerMm};
             drawTrack(target, state.map->layout);
             drawDriveBoxes(target, state.map->layout);
             if (state.loco)
