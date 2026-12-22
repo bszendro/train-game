@@ -1,12 +1,16 @@
 #pragma once
-// The Camera: the player's view onto the GameMap, scrolled, never zoomed. 1 mm = 1 point.
+// The Camera: the player's view onto the GameMap, scrolled, never zoomed, at a fixed scale of
+// `pointsPerMm` window points per world mm (the game's is kPointsPerMm).
 // The position is the world point (mm, y up) at the centre of the view; `view` sizes are in
-// points, which are the same numbers in mm at this fixed scale.
+// window points.
 #include <string>
 
 #include "train/geometry.hpp"
 
 namespace train {
+
+// The game's fixed scale: window points per world mm. The one place it is set.
+inline constexpr double kPointsPerMm = 2;
 
 // Pan speeds, tuning values passed in as parameters.
 struct CameraSettings {
@@ -22,12 +26,13 @@ struct PanKeys {
 };
 
 struct Camera {
-    Vec2 centre;  // the clamped centre actually shown (and dumped)
-    Vec2 wanted;  // the unclamped centre last chosen; a resize clamps this, not `centre`
+    Vec2 centre;         // the clamped centre actually shown (and dumped)
+    Vec2 wanted;         // the unclamped centre last chosen; a resize clamps this, not `centre`
+    double pointsPerMm;  // window points per world mm
 };
 
-// A camera with `target` at the view centre, clamped to the GameMap.
-Camera makeCamera(Vec2 target, Vec2 map, Vec2 view);
+// A camera with `target` at the view centre, clamped to the GameMap, at `pointsPerMm`.
+Camera makeCamera(Vec2 target, Vec2 map, Vec2 view, double pointsPerMm);
 
 // After the view size changed: the same world point stays at the centre, then clamps again.
 // Safe to call every frame; growing the view past the GameMap and shrinking back restores the
@@ -46,7 +51,7 @@ void panByWheel(Camera& camera, double dx, double dy, bool shift, const CameraSe
 // The world point shown at window point `point` (points from the top left, y down).
 Vec2 screenToWorld(const Camera& camera, Vec2 point, Vec2 view);
 
-// The state dump lines camera_x / camera_y (3 decimals), each ending in '\n'.
+// The state dump lines camera_x / camera_y / points_per_mm (3 decimals), each ending in '\n'.
 std::string describe(const Camera& camera);
 
 }  // namespace train
