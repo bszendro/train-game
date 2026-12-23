@@ -28,7 +28,7 @@ using TrackImages = std::map<std::string, TrackImage>;  // by piece type id
 // its image (after the ballast, before the sleepers) instead of procedural ballast, sleepers and
 // rails; with `overlay`, thin procedural rails, the Body outline and joint ticks go over it.
 void drawTrack(const DrawTarget& target, const train::Layout& layout,
-               const TrackImages& images = {}, bool overlay = false);
+               const TrackImages& images, bool overlay);
 
 // Draws each switch's drive box and knob, over the track and under the locomotive.
 void drawDriveBoxes(const DrawTarget& target, const train::Layout& layout);

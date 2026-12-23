@@ -63,7 +63,7 @@ include(Catch)
 catch_discover_tests(core_tests)
 
 # The game.
-add_executable(model_train game/src/main.cpp game/src/track_draw.cpp)
+add_executable(model_train game/src/main.cpp game/src/piece_images.cpp game/src/track_draw.cpp)
 target_link_libraries(model_train PRIVATE train_core SDL3::SDL3 imgui)
 train_target_warnings(model_train)
 # A separate target, so an edited GameMap is copied even when the executable is up to date.

@@ -35,7 +35,11 @@ constexpr ImU32 kBeam = IM_COL32(35, 35, 38, 255);
 constexpr ImU32 kOverlayRail = IM_COL32(0, 230, 255, 255);
 constexpr ImU32 kOverlayBody = IM_COL32(255, 230, 0, 255);
 constexpr ImU32 kOverlayJoint = IM_COL32(255, 40, 200, 255);
-constexpr double kJointTickAcross = 44.0;  // mm, centred on the joint
+// A joint tick reaches kJointTickMargin past the Body on each side, so its ends show beyond the
+// image's ballast (38.4 mm wide for G250) as well as the Body outline.
+constexpr double kJointTickMargin = 5.6;  // mm
+// mm, centred on the joint: 44 mm.
+constexpr double kJointTickAcross = train::kTrackBodyWidth + 2 * kJointTickMargin;
 constexpr double kJointTickOut = 4.0;      // mm, the short stem pointing out of the joint
 
 constexpr ImU32 kDriveBoxColour = IM_COL32(170, 170, 172, 255);
@@ -237,10 +241,14 @@ void stroke(const Canvas& v, const TrackPath& tp, float offset, float width, ImU
     else strokeClipped(v, tp, offset, width, col);
 }
 
-// The image a placed piece is drawn from, or null if it is drawn procedurally.
-const TrackImage* imageOf(const Layout& layout, const TrackImages& images, int piece) {
-    const auto it = images.find(layout.pieces()[piece].typeId);
-    return it == images.end() ? nullptr : &it->second;
+// The image each placed piece is drawn from, by piece index, null for a piece drawn procedurally.
+std::vector<const TrackImage*> imagesByPiece(const Layout& layout, const TrackImages& images) {
+    std::vector<const TrackImage*> out;
+    for (const train::PlacedPiece& p : layout.pieces()) {
+        const auto it = images.find(p.typeId);
+        out.push_back(it == images.end() ? nullptr : &it->second);
+    }
+    return out;
 }
 
 // Draws the piece's image, its joint A on the piece's joint A.
@@ -289,7 +297,8 @@ void drawOverlay(const Canvas& v, const Layout& layout, int piece,
 void drawTrack(const DrawTarget& target, const Layout& layout, const TrackImages& images,
                bool overlay) {
     const Canvas v(target);
-    auto fromImage = [&](int piece) { return imageOf(layout, images, piece) != nullptr; };
+    const std::vector<const TrackImage*> imageOf = imagesByPiece(layout, images);
+    auto fromImage = [&](int piece) { return imageOf[piece] != nullptr; };
 
     forEachPath(layout, [&](int i, const TrackPath& tp) {
         if (fromImage(i)) return;
@@ -299,7 +308,7 @@ void drawTrack(const DrawTarget& target, const Layout& layout, const TrackImages
     // Pieces drawn from an image: over the ballast (so a neighbour's ballast doesn't cover the
     // image's), under the sleepers, rails, buffer beams and joiners.
     for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
-        if (const TrackImage* image = imageOf(layout, images, i)) drawImage(v, layout, i, *image);
+        if (const TrackImage* image = imageOf[i]) drawImage(v, layout, i, *image);
     }
 
     // Sleepers are spaced from the start of each path, at one pitch per piece: a switch's routes

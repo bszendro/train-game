@@ -8,6 +8,8 @@
 
 using namespace train;
 using namespace train::testing;
+
+namespace {
 constexpr double pi = std::numbers::pi;
 
 // The world point of pixel `px` of an image placed at `c`.
@@ -19,6 +21,7 @@ Vec2 worldOf(const PieceImage& image, const ImageCorners& c, Vec2 px) {
 
 // 120 x 40 px, joint A 10 px in from the left, 5 px below the middle, pointing left.
 const PieceImage kImage{{120, 40}, {10, 25}, 12, 1};
+}  // namespace
 
 TEST_CASE("an image's corners lie around its joint A, with image y down and world y up") {
     const ImageCorners c = placeImage(kImage, {{0, 0}, pi});
