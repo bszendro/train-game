@@ -1,6 +1,6 @@
 # 03: Remove the procedural overlay from G250
 
-**Status:** needs-info
+**Status:** ready-for-agent
 
 **Blocked by:** 02
 
@@ -11,3 +11,7 @@
 - [ ] The G250's overlay drawing removed; the overlay feature and the O toggle stay for the next piece's image
 - [ ] Manual check in `testing-log/`: `g250-image.json` and `default.json` without the overlay
 - [ ] Decide on an ADR ("track pieces drawn from images") and any glossary terms
+
+## Comments
+
+- 2026-12-23: Ready. The user approved the look from the ticket 02 screenshots (testing-log/002, 003). The image's rails sit about 0.3 mm (≈0.6 px) inside the overlay's rail lines, within the 1 px bound; the image was not re-exported, so its record is unchanged.
