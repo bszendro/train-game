@@ -14,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include "piece_images.hpp"
 #include "track_draw.hpp"
 #include "train/app.hpp"
 #include "train/camera.hpp"
@@ -52,6 +53,8 @@ struct State {
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
     std::string display;  // display diagnostics, refreshed every frame (lines for the dump)
+    const PieceImages* pieceImages = nullptr;  // the piece types drawn from an image
+    bool overlay = true;  // the calibration overlay over image-drawn pieces (key O)
 };
 
 bool parseWindow(const char* text, int& w, int& h) {
@@ -140,6 +143,8 @@ bool writeDump(const std::string& file, const State& s) {
     if (s.screen == Screen::Game && s.map && s.loco) {
         out << train::describe(s.map->layout, *s.loco);
     }
+    out << "piece_images=" << (s.pieceImages ? s.pieceImages->types() : "none") << "\n";
+    out << "overlay=" << (s.overlay ? "on" : "off") << "\n";
     out << s.display;
     out << "frame=" << s.frame << "\n";
     char buf[64];
@@ -431,14 +436,16 @@ int main(int argc, char** argv) {
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+    const char* basePath = SDL_GetBasePath();
+    const std::string base = basePath ? basePath : "";
     std::string mapFile = opts.gamemap;
-    if (mapFile.empty()) {
-        const char* base = SDL_GetBasePath();
-        mapFile = std::string(base ? base : "") + "gamemaps/default.json";
-    }
+    if (mapFile.empty()) mapFile = base + "gamemaps/default.json";
+    // Destroyed after ImGui shuts down and before the renderer.
+    std::optional<PieceImages> pieceImages(std::in_place, renderer, base);
     bool focusStart = true;
     ScriptRunner runner(std::move(commands));
     State state;
+    state.pieceImages = &*pieceImages;
     int exitCode = 0;
     bool running = true;
     Input input;
@@ -493,6 +500,9 @@ int main(int argc, char** argv) {
                 input = Input{};
                 focusStart = true;
             }
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_O && !event.key.repeat &&
+                state.screen == Screen::Game)
+                state.overlay = !state.overlay;
         }
         if (state.screen == Screen::Game && state.map) {
             // On resize the same world point stays at the centre, then clamps again.
@@ -534,7 +544,7 @@ int main(int argc, char** argv) {
             const DrawTarget target{ImGui::GetBackgroundDrawList(), state.camera.centre,
                                     io.DisplaySize, SDL_GetWindowPixelDensity(window),
                                     state.camera.pointsPerMm};
-            drawTrack(target, state.map->layout);
+            drawTrack(target, state.map->layout, pieceImages->images(), state.overlay);
             drawDriveBoxes(target, state.map->layout);
             if (state.loco)
                 drawLocomotive(target, state.map->layout, *state.loco);
@@ -567,6 +577,8 @@ int main(int argc, char** argv) {
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+    state.pieceImages = nullptr;
+    pieceImages.reset();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

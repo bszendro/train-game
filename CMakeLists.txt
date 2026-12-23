@@ -35,7 +35,8 @@ add_library(train_core STATIC
   core/src/exact_number.cpp
   core/src/exact_pose.cpp
   core/src/exact_catalog.cpp
-  core/src/exact_placement.cpp)
+  core/src/exact_placement.cpp
+  core/src/piece_image.cpp)
 target_link_libraries(train_core PUBLIC nlohmann_json::nlohmann_json)
 target_include_directories(train_core PUBLIC core/include)
 train_target_warnings(train_core)
@@ -51,6 +52,7 @@ add_executable(core_tests
   core/tests/layout_tests.cpp
   core/tests/loader_tests.cpp
   core/tests/locomotive_tests.cpp
+  core/tests/piece_image_tests.cpp
   core/tests/piece_type_tests.cpp
   core/tests/script_tests.cpp
   core/tests/tolerance_tests.cpp)
@@ -61,7 +63,7 @@ include(Catch)
 catch_discover_tests(core_tests)
 
 # The game.
-add_executable(model_train game/src/main.cpp game/src/track_draw.cpp)
+add_executable(model_train game/src/main.cpp game/src/piece_images.cpp game/src/track_draw.cpp)
 target_link_libraries(model_train PRIVATE train_core SDL3::SDL3 imgui)
 train_target_warnings(model_train)
 # A separate target, so an edited GameMap is copied even when the executable is up to date.
@@ -69,3 +71,8 @@ add_custom_target(copy_gamemaps ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_SOURCE_DIR}/gamemaps $<TARGET_FILE_DIR:model_train>/gamemaps)
 add_dependencies(model_train copy_gamemaps)
+# Track piece images, copied the same way.
+add_custom_target(copy_assets ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+          ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:model_train>/assets)
+add_dependencies(model_train copy_assets)

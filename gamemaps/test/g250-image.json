@@ -1,0 +1,20 @@
+// G250s drawn from their image (png-track-pieces ticket 02) at 0, 45 and 90 degrees, each joined
+// to a curve and to other pieces: an R1-30 curve, two G250s at 0 degrees, R1-30 + R1-15 to 45
+// degrees, a G250, R1-15 + R1-30 to 90 degrees, a G250 and a buffer stop P. No train.
+// Lengths in mm; the anchor is in eighths of a mm, its heading in 15-degree steps.
+{
+  "format": 1,
+  "size": [1600, 1250],
+  "pieces": [
+    {"id": "g0a", "type": "G250", "anchor": {"at": [[2400, 0, 0, 0], [2000, 0, 0, 0]], "heading": 0}},
+    {"id": "g0b", "type": "G250"},
+    {"type": "R1-30"},
+    {"type": "R1-15"},
+    {"id": "g45", "type": "G250"},
+    {"type": "R1-15"},
+    {"type": "R1-30"},
+    {"id": "g90", "type": "G250"},
+    {"id": "stop", "type": "P"},
+    {"id": "lead-in", "type": "R1-30", "attach": {"joint": "B", "to": {"piece": "g0a", "joint": "A"}}}
+  ]
+}
