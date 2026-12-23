@@ -367,7 +367,7 @@ void drawTrack(const DrawTarget& target, const Layout& layout, const TrackImages
 
     if (overlay) {
         forEachPieceTrack(layout, [&](int i, const std::vector<TrackPath>& paths) {
-            if (fromImage(i)) drawOverlay(v, layout, i, paths);
+            if (fromImage(i) && imageOf[i]->calibrating) drawOverlay(v, layout, i, paths);
         });
     }
 }

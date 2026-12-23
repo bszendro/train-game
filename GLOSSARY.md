@@ -93,6 +93,14 @@ _Avoid_: Toggle, set, flip
 A small grey box beside a switch with a black knob; a switch may have several. Each box selects one state: its knob shows whether that state is set, and clicking it throws the switch to that state, or back to its first state if it is already set, unless the train is on the switch.
 _Avoid_: Lever, motor, button
 
+**Piece image**:
+A picture of a piece type, drawn in place of its procedural ballast, sleepers and rails, placed by its joint A and a scale.
+_Avoid_: Sprite, texture, tile
+
+**Calibration overlay**:
+Thin procedural rails, Body outline and joint ticks drawn over a piece image while it is being lined up with its piece type's geometry.
+_Avoid_: Debug lines, guides
+
 ### Rolling stock
 
 **Train**:

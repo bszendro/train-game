@@ -17,16 +17,19 @@ struct DrawTarget {
     double pointsPerMm;
 };
 
-// A piece type drawn from an image: the image record and its loaded texture.
+// A piece type drawn from an image: the image record, its loaded texture and whether it still
+// wants the calibration overlay (true while its image is being lined up with the geometry).
 struct TrackImage {
     train::PieceImage image;
     ImTextureID texture;
+    bool calibrating;
 };
 using TrackImages = std::map<std::string, TrackImage>;  // by piece type id
 
 // Draws the layout in the "Model" style. A placed piece whose type is in `images` is drawn from
 // its image (after the ballast, before the sleepers) instead of procedural ballast, sleepers and
-// rails; with `overlay`, thin procedural rails, the Body outline and joint ticks go over it.
+// rails; with `overlay`, thin procedural rails, the Body outline and joint ticks go over each
+// such piece whose image is still `calibrating`.
 void drawTrack(const DrawTarget& target, const train::Layout& layout,
                const TrackImages& images, bool overlay);
 
