@@ -31,6 +31,13 @@ constexpr ImU32 kJoiner = IM_COL32(60, 60, 64, 255);
 
 constexpr ImU32 kBeam = IM_COL32(35, 35, 38, 255);
 
+// The calibration overlay over image-drawn pieces: thin lines, 1 px wide.
+constexpr ImU32 kOverlayRail = IM_COL32(0, 230, 255, 255);
+constexpr ImU32 kOverlayBody = IM_COL32(255, 230, 0, 255);
+constexpr ImU32 kOverlayJoint = IM_COL32(255, 40, 200, 255);
+constexpr double kJointTickAcross = 44.0;  // mm, centred on the joint
+constexpr double kJointTickOut = 4.0;      // mm, the short stem pointing out of the joint
+
 constexpr ImU32 kDriveBoxColour = IM_COL32(170, 170, 172, 255);
 constexpr ImU32 kKnobColour = IM_COL32(20, 20, 20, 255);
 
@@ -192,8 +199,9 @@ Path stubOf(const train::PieceType& type) {
                               a.pos.y - type.stubLength * std::sin(a.angle)});
 }
 
-// Calls f with the track of each placed piece that has any, in world coordinates: its paths, each
-// once, from its lower joint (on a switch, the root), or, for a piece with no path, its stub.
+// Calls f(piece index, tracks) with the track of each placed piece that has any, in world
+// coordinates: its paths, each once, from its lower joint (on a switch, the root), or, for a piece
+// with no path, its stub.
 template <typename F>
 void forEachPieceTrack(const Layout& layout, F&& f) {
     const auto& pieces = layout.pieces();
@@ -210,14 +218,15 @@ void forEachPieceTrack(const Layout& layout, F&& f) {
             }
             paths.push_back(std::move(tp));
         }
-        if (!paths.empty()) f(paths);
+        if (!paths.empty()) f(i, paths);
     }
 }
 
+// Calls f(piece index, track) for each track of each placed piece.
 template <typename F>
 void forEachPath(const Layout& layout, F&& f) {
-    forEachPieceTrack(layout, [&](const std::vector<TrackPath>& paths) {
-        for (const TrackPath& tp : paths) f(tp);
+    forEachPieceTrack(layout, [&](int i, const std::vector<TrackPath>& paths) {
+        for (const TrackPath& tp : paths) f(i, tp);
     });
 }
 
@@ -228,18 +237,75 @@ void stroke(const Canvas& v, const TrackPath& tp, float offset, float width, ImU
     else strokeClipped(v, tp, offset, width, col);
 }
 
+// The image a placed piece is drawn from, or null if it is drawn procedurally.
+const TrackImage* imageOf(const Layout& layout, const TrackImages& images, int piece) {
+    const auto it = images.find(layout.pieces()[piece].typeId);
+    return it == images.end() ? nullptr : &it->second;
+}
+
+// Draws the piece's image, its joint A on the piece's joint A.
+void drawImage(const Canvas& v, const Layout& layout, int piece, const TrackImage& image) {
+    const train::ImageCorners c = train::placeImage(image.image, layout.jointPose({piece, 0}));
+    v.dl->AddImageQuad(image.texture, v.toScreen(c.topLeft), v.toScreen(c.topRight),
+                       v.toScreen(c.bottomRight), v.toScreen(c.bottomLeft));
+}
+
+// The calibration overlay of an image-drawn piece: its procedural rails, the outline of its Body
+// (the track body, kTrackBodyWidth wide, along each path and closed across its ends) and a tick
+// across each joint, with a short stem pointing out of it.
+void drawOverlay(const Canvas& v, const Layout& layout, int piece,
+                 const std::vector<TrackPath>& paths) {
+    const float thin = v.stroke(0);
+    const float halfBody = static_cast<float>(train::kTrackBodyWidth / 2);
+    for (const TrackPath& tp : paths) {
+        for (float side : {-1.0f, 1.0f}) {
+            strokePath(v, tp.path, side * kRailOffset, 0, kOverlayRail);
+            strokePath(v, tp.path, side * halfBody, 0, kOverlayBody);
+        }
+        for (double t : {0.0, 1.0}) {
+            const double h = tp.path.headingAt(t);
+            const Vec2 p = tp.path.pointAt(t), n{-std::sin(h), std::cos(h)};
+            v.dl->AddLine(v.toScreen({p.x + n.x * halfBody, p.y + n.y * halfBody}),
+                          v.toScreen({p.x - n.x * halfBody, p.y - n.y * halfBody}), kOverlayBody,
+                          thin);
+        }
+    }
+    const int joints = static_cast<int>(layout.typeOf(piece).joints.size());
+    for (int j = 0; j < joints; ++j) {
+        const JointPose jp = layout.jointPose({piece, j});
+        const Vec2 d{std::cos(jp.angle), std::sin(jp.angle)}, n{-d.y, d.x};
+        const double half = kJointTickAcross / 2;
+        v.dl->AddLine(v.toScreen({jp.pos.x + n.x * half, jp.pos.y + n.y * half}),
+                      v.toScreen({jp.pos.x - n.x * half, jp.pos.y - n.y * half}), kOverlayJoint,
+                      thin);
+        v.dl->AddLine(v.toScreen(jp.pos),
+                      v.toScreen({jp.pos.x + d.x * kJointTickOut, jp.pos.y + d.y * kJointTickOut}),
+                      kOverlayJoint, thin);
+    }
+}
+
 }  // namespace
 
-void drawTrack(const DrawTarget& target, const Layout& layout) {
+void drawTrack(const DrawTarget& target, const Layout& layout, const TrackImages& images,
+               bool overlay) {
     const Canvas v(target);
+    auto fromImage = [&](int piece) { return imageOf(layout, images, piece) != nullptr; };
 
-    forEachPath(layout, [&](const TrackPath& tp) {
+    forEachPath(layout, [&](int i, const TrackPath& tp) {
+        if (fromImage(i)) return;
         stroke(v, tp, 0, static_cast<float>(train::kTrackBodyWidth), kBallast);
     });
 
+    // Pieces drawn from an image: over the ballast (so a neighbour's ballast doesn't cover the
+    // image's), under the sleepers, rails, buffer beams and joiners.
+    for (int i = 0; i < static_cast<int>(layout.pieces().size()); ++i) {
+        if (const TrackImage* image = imageOf(layout, images, i)) drawImage(v, layout, i, *image);
+    }
+
     // Sleepers are spaced from the start of each path, at one pitch per piece: a switch's routes
     // share their root, so there their sleepers coincide and look like one track.
-    forEachPieceTrack(layout, [&](const std::vector<TrackPath>& paths) {
+    forEachPieceTrack(layout, [&](int i, const std::vector<TrackPath>& paths) {
+        if (fromImage(i)) return;
         double shortest = paths.front().path.length();
         for (const TrackPath& tp : paths) shortest = std::min(shortest, tp.path.length());
         const double pitch = shortest / std::max(1.0, std::floor(shortest / kSleeperPitch));
@@ -255,7 +321,10 @@ void drawTrack(const DrawTarget& target, const Layout& layout) {
         }
     });
 
-    forEachPath(layout, [&](const TrackPath& tp) {
+    // An image-drawn piece's rails are the image's: procedural ones would hide them (the overlay
+    // shows thin ones instead).
+    forEachPath(layout, [&](int i, const TrackPath& tp) {
+        if (fromImage(i)) return;
         strokePath(v, tp.path, kRailOffset, kRailWidth, kRail);
         strokePath(v, tp.path, -kRailOffset, kRailWidth, kRail);
     });
@@ -285,6 +354,12 @@ void drawTrack(const DrawTarget& target, const Layout& layout) {
                 fillRect(v, c, dir, kJoinerAlong, kJoinerAcross, kJoiner);
             }
         }
+    }
+
+    if (overlay) {
+        forEachPieceTrack(layout, [&](int i, const std::vector<TrackPath>& paths) {
+            if (fromImage(i)) drawOverlay(v, layout, i, paths);
+        });
     }
 }
 

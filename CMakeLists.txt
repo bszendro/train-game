@@ -71,3 +71,8 @@ add_custom_target(copy_gamemaps ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_SOURCE_DIR}/gamemaps $<TARGET_FILE_DIR:model_train>/gamemaps)
 add_dependencies(model_train copy_gamemaps)
+# Track piece images, copied the same way.
+add_custom_target(copy_assets ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory
+          ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:model_train>/assets)
+add_dependencies(model_train copy_assets)

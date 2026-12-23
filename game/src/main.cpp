@@ -52,7 +52,43 @@ struct State {
     std::string mapFile;
     std::string error;  // message shown by the error popup (Screen::Error)
     std::string display;  // display diagnostics, refreshed every frame (lines for the dump)
+    std::string pieceImages;  // piece types drawn from an image, comma-separated
+    bool overlay = true;  // the calibration overlay over image-drawn pieces (key O)
 };
+
+// A piece type's image file, beside the executable, and its hand-measured record (spec
+// png-track-pieces, decision 3): image size, joint A's pixel, the heading it points out of the
+// image (12 = left) and the scale, 2123 px between the rail ends for 250 mm.
+struct PieceImageFile {
+    const char* type;
+    const char* file;
+    train::PieceImage image;
+};
+const PieceImageFile kPieceImageFiles[] = {
+    {"G250", "assets/track/G250.png", {{2241, 415}, {58.5, 199}, 12, 2123.0 / 250.0}},
+};
+
+// Loads each piece image into a texture. A file that is missing or won't load prints a warning
+// and its piece type stays procedural.
+TrackImages loadPieceImages(SDL_Renderer* renderer, const std::string& base,
+                            std::vector<SDL_Texture*>& textures) {
+    TrackImages images;
+    for (const PieceImageFile& f : kPieceImageFiles) {
+        const std::string path = base + f.file;
+        SDL_Surface* surface = SDL_LoadPNG(path.c_str());
+        SDL_Texture* texture = surface ? SDL_CreateTextureFromSurface(renderer, surface) : nullptr;
+        if (surface) SDL_DestroySurface(surface);
+        if (!texture) {
+            std::fprintf(stderr, "warning: piece image '%s': %s; %s is drawn procedurally\n",
+                         path.c_str(), SDL_GetError(), f.type);
+            continue;
+        }
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+        textures.push_back(texture);
+        images[f.type] = {f.image, ImTextureID(reinterpret_cast<intptr_t>(texture))};
+    }
+    return images;
+}
 
 bool parseWindow(const char* text, int& w, int& h) {
     char* end = nullptr;
@@ -140,6 +176,8 @@ bool writeDump(const std::string& file, const State& s) {
     if (s.screen == Screen::Game && s.map && s.loco) {
         out << train::describe(s.map->layout, *s.loco);
     }
+    out << "piece_images=" << (s.pieceImages.empty() ? "none" : s.pieceImages) << "\n";
+    out << "overlay=" << (s.overlay ? "on" : "off") << "\n";
     out << s.display;
     out << "frame=" << s.frame << "\n";
     char buf[64];
@@ -431,14 +469,17 @@ int main(int argc, char** argv) {
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
 
+    const char* basePath = SDL_GetBasePath();
+    const std::string base = basePath ? basePath : "";
     std::string mapFile = opts.gamemap;
-    if (mapFile.empty()) {
-        const char* base = SDL_GetBasePath();
-        mapFile = std::string(base ? base : "") + "gamemaps/default.json";
-    }
+    if (mapFile.empty()) mapFile = base + "gamemaps/default.json";
+    std::vector<SDL_Texture*> textures;
+    const TrackImages pieceImages = loadPieceImages(renderer, base, textures);
     bool focusStart = true;
     ScriptRunner runner(std::move(commands));
     State state;
+    for (const auto& [type, image] : pieceImages)
+        state.pieceImages += (state.pieceImages.empty() ? "" : ",") + type;
     int exitCode = 0;
     bool running = true;
     Input input;
@@ -493,6 +534,9 @@ int main(int argc, char** argv) {
                 input = Input{};
                 focusStart = true;
             }
+            if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_O && !event.key.repeat &&
+                state.screen == Screen::Game)
+                state.overlay = !state.overlay;
         }
         if (state.screen == Screen::Game && state.map) {
             // On resize the same world point stays at the centre, then clamps again.
@@ -534,7 +578,7 @@ int main(int argc, char** argv) {
             const DrawTarget target{ImGui::GetBackgroundDrawList(), state.camera.centre,
                                     io.DisplaySize, SDL_GetWindowPixelDensity(window),
                                     state.camera.pointsPerMm};
-            drawTrack(target, state.map->layout);
+            drawTrack(target, state.map->layout, pieceImages, state.overlay);
             drawDriveBoxes(target, state.map->layout);
             if (state.loco)
                 drawLocomotive(target, state.map->layout, *state.loco);
@@ -567,6 +611,7 @@ int main(int argc, char** argv) {
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
     ImGui::DestroyContext();
+    for (SDL_Texture* texture : textures) SDL_DestroyTexture(texture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
